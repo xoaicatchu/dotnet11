@@ -1,0 +1,71 @@
+@page "/contact"
+@inject NavigationManager Nav
+
+<PageTitle>Liên hệ — Net11 Showcase</PageTitle>
+
+<div class="page-head">
+    <p class="eyebrow">Static SSR form · CSRF tự động · client validation</p>
+    <h1>Liên hệ</h1>
+    <p class="lead">Form không chứa token antiforgery nào nhưng vẫn được bảo vệ CSRF. Lỗi nhập liệu hiện ngay trên trình duyệt, không cần gửi lên server.</p>
+</div>
+
+@*
+  ★ .NET 11 — Client-side validation cho static SSR
+    Chỉ cần <DataAnnotationsValidator /> là trình duyệt validate ngay (Required, StringLength, EmailAddress...)
+    trước khi submit. .NET 10: static SSR chỉ validate SAU khi post lên server => thêm round-trip và reload.
+
+  ★ .NET 11 — Automatic CSRF
+    KHÔNG gọi app.UseAntiforgery() và không có <AntiforgeryToken />.
+    .NET 10: thiếu UseAntiforgery() thì form SSR báo lỗi "requires antiforgery" ngay khi submit.
+*@
+<div class="card form-card">
+    <EditForm Model="Model" FormName="contact" OnValidSubmit="Submit">
+        <DataAnnotationsValidator />
+
+        <div class="field">
+            <label for="name">Họ tên</label>
+            <InputText id="name" @bind-Value="Model!.Name" placeholder="Nguyễn Văn A" autocomplete="name" />
+            <ValidationMessage For="() => Model!.Name" />
+        </div>
+        <div class="field">
+            <label for="email">Email</label>
+            <InputText id="email" @bind-Value="Model!.Email" type="email" placeholder="ban@congty.vn" autocomplete="email" />
+            <ValidationMessage For="() => Model!.Email" />
+        </div>
+        <div class="field">
+            <label for="msg">Nội dung</label>
+            <InputTextArea id="msg" @bind-Value="Model!.Message" placeholder="Ít nhất 10 ký tự" />
+            <ValidationMessage For="() => Model!.Message" />
+        </div>
+        <button class="btn" type="submit">Gửi</button>
+        <p class="hint">Sau khi gửi, bạn được chuyển sang trang Sản phẩm kèm thông báo (TempData, pattern Post/Redirect/Get).</p>
+    </EditForm>
+</div>
+
+@code {
+    // Tên property quyết định tên field khi post ("Model.Name"...) => property bind form phải là chính Model.
+    [SupplyParameterFromForm] private ContactInput? Model { get; set; }
+
+    protected override void OnInitialized() => Model ??= new();
+
+    // Gán TempData ở trang này, đọc ở trang /catalog sau redirect (PRG).
+    [SupplyParameterFromTempData] public string? Flash { get; set; }
+
+    private void Submit()
+    {
+        Flash = $"Cảm ơn {Model!.Name}, chúng tôi sẽ phản hồi qua {Model.Email}.";
+        Nav.NavigateTo("/catalog");
+    }
+
+    public sealed class ContactInput
+    {
+        [Required(ErrorMessage = "Nhập họ tên"), StringLength(100, MinimumLength = 2, ErrorMessage = "2–100 ký tự")]
+        public string? Name { get; set; }
+
+        [Required(ErrorMessage = "Nhập email"), EmailAddress(ErrorMessage = "Email không hợp lệ")]
+        public string? Email { get; set; }
+
+        [Required(ErrorMessage = "Nhập nội dung"), StringLength(2000, MinimumLength = 10, ErrorMessage = "Ít nhất 10 ký tự")]
+        public string? Message { get; set; }
+    }
+}

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Net11Showcase/Net11Showcase.csproj" />
+  <Project Path="tests/Net11Showcase.Tests/Net11Showcase.Tests.csproj" />
+</Solution>

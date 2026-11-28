@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Nơi duy nhất biết EF Core và SQLite. -->
+  <ItemGroup>
+    <ProjectReference Include="..\CleanClinic.Application\CleanClinic.Application.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+  </ItemGroup>
+</Project>

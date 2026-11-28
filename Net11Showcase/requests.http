@@ -1,0 +1,89 @@
+@host = http://localhost:5080
+
+### 1. Union result – sản phẩm tồn tại (200), không tồn tại (404), đã ngừng bán (410)
+GET {{host}}/api/products/1
+###
+GET {{host}}/api/products/999
+###
+GET {{host}}/api/products/4
+
+### 2. Trả thẳng union làm JSON (không wrapper) – xem anyOf trong /openapi/v1.json
+GET {{host}}/api/products/4/raw
+
+### 3. Union trong request body: id (number) hoặc sku (string)
+POST {{host}}/api/products/cart
+Content-Type: application/json
+
+{ "product": 2, "quantity": 2 }
+###
+POST {{host}}/api/products/cart
+Content-Type: application/json
+
+{ "product": "LP-001", "quantity": 1 }
+
+### 4. HTTP QUERY (OpenAPI 3.2)
+QUERY {{host}}/api/products/search
+Content-Type: application/json
+
+{ "maxPrice": 40000000, "tags": ["ULTRABOOK"] }
+
+### 5. Deprecated endpoint ([Obsolete] => deprecated: true)
+GET {{host}}/api/products/legacy/1
+
+### 6. EF Core 11 MaxByAsync / split query (xem log SQL ở console)
+GET {{host}}/api/products/most-reviewed
+###
+GET {{host}}/api/products/with-reviews
+
+### 7. Async validation + localization: email trùng => 400, message tiếng Việt
+POST {{host}}/api/users
+Content-Type: application/json
+Accept-Language: vi
+
+{ "name": "A", "email": "an@example.com", "address": { "city": "" } }
+
+### 8. Binding lỗi (JSON hỏng) => endpoint filter trả ProblemDetails chuẩn công ty
+POST {{host}}/api/users
+Content-Type: application/json
+X-Tenant-Id: acme
+
+{ "name": "Thiếu ngoặc"
+
+### 9. EF Core 11 FullJoin – đối soát
+GET {{host}}/api/users/reconciliation
+
+### 10. Closed hierarchy => $type tự động
+GET {{host}}/api/orders/1/timeline
+
+### 11. SSE (OpenAPI itemSchema)
+GET {{host}}/api/orders/events
+Accept: text/event-stream
+
+### 12. JSON Lines export + Zstandard
+GET {{host}}/api/orders/export.jsonl
+Accept-Encoding: zstd
+
+### 13. CSRF tự động – same-origin OK
+POST {{host}}/forms/newsletter
+Content-Type: application/x-www-form-urlencoded
+Sec-Fetch-Site: same-origin
+
+email=an@example.com
+
+### 14. CSRF tự động – cross-site => 400
+POST {{host}}/forms/newsletter
+Content-Type: application/x-www-form-urlencoded
+Sec-Fetch-Site: cross-site
+Origin: https://evil.example
+
+email=an@example.com
+
+### 15. Webhook opt-out (DisableAntiforgery) – cross-site vẫn OK
+POST {{host}}/webhooks/payment
+Content-Type: application/x-www-form-urlencoded
+Sec-Fetch-Site: cross-site
+
+txnRef=TX123&signature=abc
+
+### 16. [ShortCircuit] health
+GET {{host}}/health

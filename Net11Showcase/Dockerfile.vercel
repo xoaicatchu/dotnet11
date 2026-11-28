@@ -1,0 +1,16 @@
+# Build trên Vercel: SDK .NET 11 -> publish -> image runtime gọn
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+WORKDIR /src
+COPY global.json ./
+COPY src/ src/
+RUN dotnet publish src/Net11Showcase/Net11Showcase.csproj -c Release -o /out
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
+WORKDIR /app
+COPY --from=build /out .
+# Container không giữ trạng thái: SQLite nằm ở /tmp, mỗi lần khởi động seed lại dữ liệu mẫu
+ENV ASPNETCORE_ENVIRONMENT=Production \
+    ConnectionStrings__Default="Data Source=/tmp/net11showcase.db" \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1
+# Vercel định tuyến vào cổng 80 hoặc $PORT
+CMD ["sh", "-c", "exec dotnet Net11Showcase.dll --urls http://0.0.0.0:${PORT:-80}"]

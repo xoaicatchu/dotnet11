@@ -1,0 +1,79 @@
+@page "/playground"
+
+<PageTitle>API Playground — Net11 Showcase</PageTitle>
+
+<div class="page-head">
+    <p class="eyebrow">Gọi thật · cùng origin · xem status, header nén, JSON</p>
+    <h1>API Playground</h1>
+    <p class="lead">Mỗi thẻ là một request thật tới API .NET 11 đang chạy. Bấm <b>Chạy</b> để xem kết quả.</p>
+</div>
+
+@foreach (var g in Groups)
+{
+    <h2 id="@g.Id">@g.Title</h2>
+    <div class="grid">
+        @foreach (var d in g.Demos)
+        {
+            <article class="card demo" data-method="@d.Method" data-url="@d.Url" data-body="@d.Body" data-sse="@(d.Sse ? "1" : null)">
+                <div class="req"><span class="method @d.Method">@d.Method</span><span>@d.Url</span></div>
+                <h3>@d.Title</h3>
+                @if (d.Body is not null)
+                {
+                    <pre class="body-preview">@d.Body</pre>
+                }
+                <p class="expect">Kỳ vọng: @d.Expect</p>
+                <div><button class="btn sm" data-run type="button">Chạy</button></div>
+                <div class="result"><div class="status"></div><pre></pre></div>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    private sealed record Demo(string Title, string Method, string Url, string Expect, string? Body = null, bool Sse = false);
+    private sealed record Group(string Id, string Title, Demo[] Demos);
+
+    private static readonly Group[] Groups =
+    [
+        new("union", "Union types (C# 15)",
+        [
+            new("Sản phẩm tồn tại → case ProductDto", "GET", "/api/products/1", "200 + JSON sản phẩm"),
+            new("Không tồn tại → case ProductNotFound", "GET", "/api/products/999", "404 {\"id\":999}"),
+            new("Đã ngừng bán → case ProductArchived", "GET", "/api/products/4", "410 ProblemDetails"),
+            new("Union trong request: gửi SKU (string)", "POST", "/api/products/cart", "200, tìm theo SKU", "{\"product\":\"LP-001\",\"quantity\":2}"),
+            new("Union trong request: gửi Id (number)", "POST", "/api/products/cart", "200, tìm theo Id", "{\"product\":2,\"quantity\":1}"),
+        ]),
+        new("validation", "Async validation + localization",
+        [
+            new("Email đã tồn tại (kiểm tra bằng DB, async)", "POST", "/api/users", "400, lỗi tiếng Việt cho Name, Email, Address.City",
+                "{\"name\":\"A\",\"email\":\"an@example.com\",\"address\":{\"city\":\"\"}}"),
+            new("Binding query lỗi → endpoint filter", "GET", "/api/products/page?page=abc", "400 errorCode BIND_ERROR"),
+        ]),
+        new("openapi", "HTTP QUERY + OpenAPI 3.2",
+        [
+            new("Search bằng method QUERY (có body)", "QUERY", "/api/products/search", "200, chỉ MacBook Air (tag không phân biệt hoa thường)",
+                "{\"maxPrice\":40000000,\"tags\":[\"ULTRABOOK\"]}"),
+            new("OpenAPI document", "GET", "/openapi/v1.json", "\"openapi\": \"3.2.0\", có \"query\" và \"deprecated\""),
+        ]),
+        new("efcore", "EF Core 11",
+        [
+            new("FullJoin: đối soát khách hàng ↔ đơn hàng", "GET", "/api/users/reconciliation", "Có đủ ba trạng thái: Khớp, Khách chưa có đơn, Đơn mồ côi"),
+            new("MaxByAsync: sản phẩm nhiều review nhất", "GET", "/api/products/most-reviewed", "MacBook Air"),
+            new("Split query không còn JOIN thừa", "GET", "/api/products/with-reviews", "200, danh sách kèm số sao"),
+        ]),
+        new("closed", "Closed hierarchy + SSE",
+        [
+            new("Timeline đơn hàng ($type tự suy luận)", "GET", "/api/orders/1/timeline", "$type: OrderPlaced, OrderShipped"),
+            new("Server-Sent Events (đọc 3 event)", "GET", "/api/orders/events", "Các event có $type, mỗi event cách nhau 2 giây", Sse: true),
+        ]),
+        new("jsonl", "JSON Lines + Zstandard",
+        [
+            new("Export JSONL (trình duyệt tự gửi Accept-Encoding)", "GET", "/api/orders/export.jsonl", "Mỗi dòng là một JSON; header nén zstd/br/gzip tuỳ trình duyệt"),
+        ]),
+        new("csrf", "CSRF tự động",
+        [
+            new("Form post cùng origin", "POST", "/forms/newsletter", "200: trình duyệt gửi Sec-Fetch-Site: same-origin", "email=ban@congty.vn"),
+            new("Health ([ShortCircuit])", "GET", "/health", "Healthy, không đi qua middleware nào"),
+        ]),
+    ];
+}

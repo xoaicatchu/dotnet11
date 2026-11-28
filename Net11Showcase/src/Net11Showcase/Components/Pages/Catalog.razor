@@ -1,0 +1,40 @@
+@page "/catalog"
+
+<PageTitle>Sản phẩm — Net11 Showcase</PageTitle>
+
+<div class="page-head">
+    <p class="eyebrow">Blazor static SSR · CacheView · TempData</p>
+    <h1>Sản phẩm</h1>
+    <p class="lead">Danh sách được cache bằng &lt;CacheView&gt; trong 5 phút, theo từng bộ lọc. Thông báo phía trên vẫn hiển thị riêng cho từng người.</p>
+</div>
+
+@*
+  ★ .NET 11 — [SupplyParameterFromTempData]: flash message cho static SSR (pattern Post/Redirect/Get)
+  .NET 10: static SSR không có TempData => phải đẩy message qua query string (?msg=...) hoặc tự xử lý cookie.
+*@
+@if (!string.IsNullOrEmpty(Flash))
+{
+    <div class="toast" role="status">✓ @Flash</div>
+}
+
+<nav class="chips" aria-label="Lọc theo danh mục">
+    <a class="chip @(string.IsNullOrEmpty(Category) ? "active" : "")" href="/catalog">Tất cả</a>
+    <a class="chip @(Category == "Laptop" ? "active" : "")" href="/catalog?category=Laptop">Laptop</a>
+    <a class="chip @(Category == "Phone" ? "active" : "")" href="/catalog?category=Phone">Điện thoại</a>
+</nav>
+
+@*
+  ★ .NET 11 — <CacheView>: cache MARKUP của một subtree trong static SSR
+  Hữu ích: phần nặng (danh sách lấy từ DB) chỉ render một lần; khi cache hit, component con KHÔNG được
+           khởi tạo nên không query DB. Phần còn lại của trang (flash message) vẫn động.
+  .NET 10: OutputCache chỉ cache được CẢ response, không dùng được khi trang có phần cá nhân hoá.
+  Trade-off: dữ liệu có thể cũ tối đa ExpiresAfter. KHÔNG đặt nội dung riêng của từng user trong CacheView.
+*@
+<CacheView VaryByQuery="category" ExpiresAfter="TimeSpan.FromMinutes(5)">
+    <ProductList Category="@Category" />
+</CacheView>
+
+@code {
+    [SupplyParameterFromQuery] public string? Category { get; set; }
+    [SupplyParameterFromTempData] public string? Flash { get; set; }
+}

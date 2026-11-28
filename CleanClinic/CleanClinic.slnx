@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CleanClinic.Domain/CleanClinic.Domain.csproj" />
+    <Project Path="src/CleanClinic.Application/CleanClinic.Application.csproj" />
+    <Project Path="src/CleanClinic.Infrastructure/CleanClinic.Infrastructure.csproj" />
+    <Project Path="src/CleanClinic.Api/CleanClinic.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CleanClinic.Tests/CleanClinic.Tests.csproj" />
+  </Folder>
+</Solution>

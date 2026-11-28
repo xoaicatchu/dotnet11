@@ -1,0 +1,38 @@
+@* Streaming rendering (.NET 8): trang trả HTML ngay, khối này tự điền vào khi query xong. *@
+@attribute [StreamRendering]
+@inject IDbContextFactory<LabDbContext> Factory
+
+<div class="card report" id="bao-cao">
+    <div class="row"><h3>Doanh thu theo kênh</h3><span class="tag">báo cáo mất 2 giây</span></div>
+    @if (_rows is null)
+    {
+        <p class="skeleton">Phần còn lại của trang đã hiện xong. Khối này đang chờ query…</p>
+    }
+    else
+    {
+        <table>
+            <thead><tr><th>Kênh</th><th>Số đơn</th><th>Doanh thu</th></tr></thead>
+            <tbody>
+                @foreach (var r in _rows)
+                {
+                    <tr><td>@r.Channel</td><td>@r.Orders</td><td>@r.Total.ToString("N0") đ</td></tr>
+                }
+            </tbody>
+        </table>
+        <p class="muted small">Tải lại trang (F5) để xem lại: tiêu đề và các thẻ hiện trước, bảng này hiện sau, không có dòng JavaScript nào tự viết.</p>
+    }
+</div>
+
+@code {
+    private sealed record Row(string Channel, int Orders, long Total);
+    private List<Row>? _rows;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.Delay(2000);
+        await using var db = await Factory.CreateDbContextAsync();
+        _rows = await db.Purchases.GroupBy(p => p.Channel)
+            .Select(g => new Row(g.Key, g.Count(), g.Sum(p => p.Total)))
+            .ToListAsync();
+    }
+}

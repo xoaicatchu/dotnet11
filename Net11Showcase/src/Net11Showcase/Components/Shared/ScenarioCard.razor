@@ -1,0 +1,39 @@
+<article class="card scenario demo">
+    <div class="row"><span class="tag">@S.Area</span><span class="tag ok">@S.Feature</span></div>
+    <h3 class="problem">@S.Problem</h3>
+    <p>@S.Story</p>
+    <div class="compare">
+        <div class="old"><b>@OldLabel:</b> @S.Before</div>
+        <div class="new"><b>@NewLabel:</b> @S.After</div>
+    </div>
+    <p class="value"><b>Được gì:</b> @S.Value</p>
+    @if (S.Caveat is not null)
+    {
+        <p class="caveat"><b>Lưu ý:</b> @S.Caveat</p>
+    }
+    <div class="foot">
+        @if (S.Runs is not null)
+        {
+            var first = true;
+            foreach (var r in S.Runs)
+            {
+                <button type="button" class="btn sm @(first ? null : "secondary")" data-run
+                        data-method="@r.Method" data-url="@r.Url" data-body="@r.Body"
+                        data-sse="@(r.Sse ? "1" : null)" data-head="@(r.HeadersOnly ? "1" : null)"
+                        data-repeat="@(r.Repeat > 1 ? r.Repeat.ToString() : null)">@r.Label</button>
+                first = false;
+            }
+        }
+        @if (S.Link is not null)
+        {
+            <a class="btn sm secondary" href="@S.Link">@S.LinkText</a>
+        }
+    </div>
+    <div class="result"><div class="req"></div><div class="status"></div><pre></pre></div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Scenario S { get; set; } = default!;
+    [Parameter, EditorRequired] public string OldLabel { get; set; } = "";
+    [Parameter, EditorRequired] public string NewLabel { get; set; } = "";
+}

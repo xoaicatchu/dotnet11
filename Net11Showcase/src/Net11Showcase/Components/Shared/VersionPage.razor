@@ -1,0 +1,51 @@
+<section class="hero">
+    <p class="eyebrow">@Eyebrow</p>
+    <h1>@Headline</h1>
+    <p class="lead">@Lead</p>
+    <div class="actions">
+        <a class="btn" href="@($"{BasePath}#tinh-huong")">@Scenarios.Length tình huống, bấm là chạy</a>
+        <a class="btn secondary" href="@($"{BasePath}#nang-cap")">Vấp gì khi nâng cấp</a>
+    </div>
+    <div class="stats">
+        @foreach (var s in Stats)
+        {
+            <div class="stat"><b>@s.Number</b><span>@s.Text</span></div>
+        }
+    </div>
+</section>
+
+<h2 id="tinh-huong">@Scenarios.Length tình huống</h2>
+<p class="lead section-lead">Nút trong mỗi thẻ gọi API đang chạy trên chính site này. Kết quả hiện ngay bên dưới nút.</p>
+<div class="grid scenarios">
+    @foreach (var s in Scenarios)
+    {
+        <ScenarioCard S="s" OldLabel="@OldLabel" NewLabel="@NewLabel" />
+    }
+</div>
+
+@ChildContent
+
+<h2 id="nang-cap">Vấp gì khi nâng từ @OldLabel lên @NewLabel</h2>
+<div class="card pitfalls">
+    <ol>
+        @foreach (var x in Pitfalls)
+        {
+            <li><b>@x.Symptom</b> <span class="muted">— @x.Cause</span></li>
+        }
+    </ol>
+</div>
+<p class="muted small footnote">Site này chạy trên .NET 11. Mọi API dùng ở trang này đã có từ @NewLabel nên mã nguồn (@Source) chạy nguyên trên @NewLabel.</p>
+
+@code {
+    [Parameter, EditorRequired] public string BasePath { get; set; } = "";
+    [Parameter, EditorRequired] public string Eyebrow { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment Headline { get; set; } = default!;
+    [Parameter, EditorRequired] public string Lead { get; set; } = "";
+    [Parameter, EditorRequired] public string OldLabel { get; set; } = "";
+    [Parameter, EditorRequired] public string NewLabel { get; set; } = "";
+    [Parameter, EditorRequired] public string Source { get; set; } = "";
+    [Parameter, EditorRequired] public Stat[] Stats { get; set; } = [];
+    [Parameter, EditorRequired] public Scenario[] Scenarios { get; set; } = [];
+    [Parameter, EditorRequired] public Pitfall[] Pitfalls { get; set; } = [];
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

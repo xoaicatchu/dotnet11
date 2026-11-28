@@ -1,0 +1,121 @@
+@page "/net8"
+
+<PageTitle>.NET 8 so với .NET 6 — Net11 Showcase</PageTitle>
+
+<VersionPage BasePath="/net8" OldLabel=".NET 6" NewLabel=".NET 8" Source="Features/Net8Endpoints.cs"
+             Eyebrow=".NET 6 → .NET 8 · gồm cả phần .NET 7 thêm vào"
+             Lead="Chín thứ dự án .NET 6 thường tự viết tay hoặc mượn nginx làm hộ, từ .NET 8 có sẵn. Nếu vẫn đang ở .NET 6 thì nâng thẳng lên .NET 10: .NET 8 cũng đã hết hỗ trợ từ 10/11/2026 và mọi thứ ở trang này có nguyên trong .NET 10."
+             Stats="Stats" Scenarios="Scenarios" Pitfalls="Pitfalls">
+    <Headline>.NET 6 hết bản vá từ 12/11/2024.<br /><span class="grad">Và bạn vẫn đang tự viết những thứ này.</span></Headline>
+    <ChildContent>
+        <h2>Khối báo cáo chậm không chặn cả trang</h2>
+        <p class="lead section-lead">Tình huống "Trang trắng 2 giây" ở trên chạy thật ngay tại đây.</p>
+        <RevenueReport />
+    </ChildContent>
+</VersionPage>
+
+@code {
+    private static readonly Stat[] Stats =
+    [
+        new("12/11/2024", ".NET 6 hết hỗ trợ, đã hơn 2 năm không có bản vá"),
+        new("5.000 → 1", "câu SQL khi đổi giá hàng loạt"),
+        new("429", "trả từ middleware có sẵn, không cần nginx hay package"),
+        new("2 giây", "request treo bị cắt, không ôm tài nguyên tới khi sập"),
+    ];
+
+    private static readonly Scenario[] Scenarios =
+    [
+        new("Chống lạm dụng", "Rate limiting",
+            "Bot bấm \"Gửi lại OTP\" liên tục, hoá đơn SMS cuối tháng tăng gấp mười",
+            "Mỗi tin OTP tốn tiền thật. Endpoint gửi OTP, đăng nhập, tra cứu công khai là chỗ bị cào và bị phá đầu tiên.",
+            "Framework không có gì. Cài AspNetCoreRateLimit, hoặc cấu hình limit_req ở nginx: luật nằm ngoài code, không viết test được, dev mới không biết nó tồn tại.",
+            "Middleware có sẵn: khai báo \"3 lần mỗi 30 giây theo IP\", gắn vào endpoint bằng RequireRateLimiting. Vượt ngưỡng tự trả 429 kèm Retry-After.",
+            "Giới hạn nằm cạnh endpoint, đọc code là thấy, test tự động kiểm được.",
+            "Bộ đếm nằm trong RAM của từng server. Chạy 4 server thì ngưỡng thực tế gấp 4; cần chính xác thì đặt thêm ở gateway.",
+            [new("Gửi OTP 5 lần liên tiếp", "POST", "/api/net8/otp", "{\"phone\":\"0901234567\"}", Repeat: 5)]),
+
+        new("Hiệu năng", "Output cache",
+            "Bảng giá 5.000 mã bị gọi liên tục, lần nào cũng query lại",
+            "Trang bảng giá, danh mục, bảng xếp hạng: nghìn người xem cùng một nội dung, dữ liệu vài phút mới đổi một lần.",
+            "ResponseCaching chỉ làm theo header của trình duyệt (bấm F5 là bỏ qua cache) và không có cách xoá chủ động. Muốn hơn phải tự cache trong từng handler.",
+            "Thêm .CacheOutput() vào endpoint, gắn tag \"prices\". Khi giá đổi, gọi EvictByTag(\"prices\") là mọi trang liên quan làm mới.",
+            "Database chỉ chạy query một lần cho mỗi chu kỳ cache. Đổi giá xong khách thấy ngay, không phải chờ cache hết hạn.",
+            "Mặc định lưu trong RAM từng server. Nhiều server thì dùng kho Redis (package chính thức có từ .NET 8).",
+            [new("Gọi bảng giá 3 lần", "GET", "/api/net8/price-board", Repeat: 3)]),
+
+        new("Dữ liệu", "ExecuteUpdate",
+            "Tăng giá 5.000 mặt hàng: API chạy lâu, RAM phình, khoá bảng",
+            "Đổi giá theo đợt, khoá tài khoản hàng loạt, xoá log cũ, chuyển trạng thái đơn quá hạn: thao tác trên cả nghìn dòng cùng lúc.",
+            "Tải 5.000 entity về RAM, sửa từng cái, SaveChanges gửi 5.000 câu UPDATE. Không chịu được thì viết SQL thô và mất kiểm tra kiểu.",
+            "ExecuteUpdateAsync / ExecuteDeleteAsync: viết bằng LINQ, chạy thành một câu UPDATE duy nhất trong database, không tải dòng nào về.",
+            "Job hàng loạt từ vài giây xuống vài mili giây, RAM không đổi. Nút bên dưới chạy cả hai cách trên 5.000 dòng và đo thời gian thật.",
+            "Không đi qua change tracker: interceptor và logic audit gắn vào SaveChanges sẽ không chạy.",
+            [new("Đổi giá 5.000 dòng bằng cả hai cách", "POST", "/api/net8/bulk-price"),
+             new("Xem bảng giá sau khi đổi", "GET", "/api/net8/price-board")]),
+
+        new("Xử lý lỗi", "IExceptionHandler + ProblemDetails",
+            "Mỗi API trả lỗi một kiểu, có chỗ trả nguyên thông báo chứa tên server database",
+            "Chỗ thì {\"error\":...}, chỗ thì {\"message\":...}, chỗ trả trang HTML. Frontend phải viết ba kiểu xử lý, còn lỗi lạ thì lộ thông tin nội bộ ra ngoài.",
+            "Tự viết middleware try/catch, tự quy định format. Mỗi dự án phát minh lại một lần.",
+            "Đăng ký một class IExceptionHandler: lỗi nghiệp vụ trả status và mã lỗi riêng, lỗi lạ trả 500 chuẩn ProblemDetails kèm traceId để tra log, không kèm chi tiết.",
+            "Một format lỗi cho toàn hệ thống. Khách báo lỗi chỉ cần đọc traceId là tìm ra dòng log.",
+            null,
+            [new("Thanh toán 80 triệu (vượt hạn mức)", "POST", "/api/net8/pay", "{\"amount\":80000000}"),
+             new("Lỗi không lường trước", "GET", "/api/net8/crash")]),
+
+        new("Độ ổn định", "Request timeout",
+            "API đối tác bị treo, request dồn ứ, cả site chậm theo",
+            "Gọi cổng thanh toán, hoá đơn điện tử, cổng bảo hiểm: bên kia treo 30 giây thì request bên mình cũng ngồi chờ 30 giây, giữ kết nối và bộ nhớ.",
+            "Tự tạo CancellationTokenSource.CancelAfter trong từng handler, quên chỗ nào là chỗ đó treo.",
+            "Khai báo policy \"tối đa 2 giây\", gắn vào endpoint. Quá hạn framework huỷ request và trả 504 với nội dung mình định sẵn.",
+            "Một đối tác chết không kéo sập cả hệ thống. Người dùng nhận câu trả lời rõ ràng sau 2 giây thay vì vòng xoay vô tận.",
+            "Handler phải truyền CancellationToken xuống các lệnh gọi bên dưới thì việc huỷ mới có tác dụng.",
+            [new("Gọi đối tác đang treo 30 giây", "GET", "/api/net8/partner-invoice")]),
+
+        new("Kiểm thử", "TimeProvider",
+            "Voucher hết hạn 23:59:59 ngày 31/12, bug chỉ lộ ra đúng đêm giao thừa",
+            "Hạn voucher, hạn thẻ bảo hiểm, chốt sổ cuối tháng, tính tuổi: logic theo thời gian chỉ sai ở vài thời khắc đặc biệt mà không ai ngồi chờ để test.",
+            "DateTime.Now nằm rải rác trong code. Muốn test phải tự định nghĩa IClock rồi sửa mọi chỗ, thư viện ngoài thì không dùng chung được.",
+            "Inject TimeProvider của framework. Production dùng đồng hồ thật, test đưa vào đồng hồ đặt giờ tuỳ ý. Timer và Task.Delay cũng chạy theo nó.",
+            "Test được 23:59:59 và 00:00:00 vào bất kỳ ngày nào, chạy trong vài mili giây.",
+            null,
+            [new("Kiểm tra voucher ở 3 thời điểm", "GET", "/api/net8/voucher")]),
+
+        new("Kiến trúc", "Keyed services",
+            "Hai cổng thanh toán, ba nhà cung cấp SMS: chọn cái nào tuỳ từng request",
+            "Khách chọn trả bằng thẻ hay ví; mỗi chi nhánh ký với một nhà mạng khác nhau. Cùng một interface, nhiều cách làm.",
+            "DI không phân biệt được hai implementation cùng interface. Tự viết factory với switch, thêm nhà cung cấp mới là sửa factory.",
+            "Đăng ký mỗi implementation kèm một khoá (\"the\", \"vi\"). Cần cái nào lấy theo khoá, hoặc gắn [FromKeyedServices] vào tham số.",
+            "Thêm cổng thứ ba là thêm một dòng đăng ký, không đụng code cũ.",
+            null,
+            [new("Thanh toán bằng thẻ", "GET", "/api/net8/checkout/the?amount=1500000"),
+             new("Bằng ví", "GET", "/api/net8/checkout/vi?amount=1500000")]),
+
+        new("Giao diện", "Streaming rendering",
+            "Trang tổng quan có một báo cáo chạy 2 giây, người dùng nhìn trang trắng 2 giây",
+            "Server chờ query chậm nhất xong mới gửi HTML. Một khối chậm làm cả trang chậm.",
+            "Tự tách khối chậm thành API riêng, viết JavaScript gọi sau và vẽ vào trang.",
+            "Gắn [StreamRendering] lên component. Trang gửi về ngay với chỗ giữ chỗ, khối chậm tự điền vào khi có dữ liệu, trên cùng một response.",
+            "Người dùng thấy trang ngay lập tức. Không thêm API, không thêm JavaScript.",
+            null,
+            Link: "/net8#bao-cao", LinkText: "Xem khối báo cáo bên dưới"),
+
+        new("Giao diện", "Blazor static SSR",
+            "Trang công khai cần nhẹ và lên Google, nhưng Blazor Server giữ một kết nối cho mỗi khách",
+            "Trang giới thiệu, bảng giá, form liên hệ: đọc là chính. Trên Blazor Server mỗi người xem chiếm một kết nối WebSocket và một phần RAM của server.",
+            "Blazor chỉ có hai chế độ Server và WebAssembly. Trang tĩnh phải làm riêng bằng Razor Pages hoặc MVC, hai bộ component, hai kiểu viết.",
+            "Component Blazor render thẳng ra HTML như một trang web thường. Form gửi bằng POST, chuyển trang không tải lại toàn bộ. Cần tương tác ở đâu thì bật riêng chỗ đó.",
+            "Một bộ component cho cả trang tĩnh lẫn trang tương tác. Server phục vụ được nhiều người hơn hẳn vì không giữ kết nối.",
+            null,
+            Link: "/contact", LinkText: "Thử form liên hệ (toàn site chạy kiểu này)"),
+    ];
+
+    private static readonly Pitfall[] Pitfalls =
+    [
+        new("Container chạy lên nhưng không vào được, health check báo chết", "Image .NET 8 nghe ở cổng 8080 thay vì 80 và chạy được bằng user thường. Sửa cổng trong Kubernetes, compose, load balancer."),
+        new("Kết nối SQL Server báo lỗi chứng chỉ ngay sau khi nâng EF Core", "Từ EF Core 7, chuỗi kết nối mặc định Encrypt=True. Cài chứng chỉ hợp lệ cho SQL Server, hoặc khai báo rõ Encrypt/TrustServerCertificate."),
+        new("Query có .Contains(danh sách) lỗi hoặc chậm đi trên SQL Server cũ", "EF Core 8 dịch Contains sang OPENJSON, cần compatibility level 130 trở lên. Database cũ hơn phải khai báo mức tương thích cho EF."),
+        new("dotnet publish trong CI ra bản khác trước", "Từ SDK 8, publish và pack mặc định là Release. Script nào dựa vào Debug mặc định phải ghi rõ -c."),
+        new("Cảnh báo lỗi thời ở ISystemClock trong code xác thực", "ISystemClock bị thay bằng TimeProvider. Đổi sang TimeProvider là xong, và test được luôn như tình huống voucher ở trên."),
+    ];
+}

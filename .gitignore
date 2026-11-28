@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+.dotnet/
+logs/
+*.db
+*.db-shm
+*.db-wal
+*.user
+TestResults/

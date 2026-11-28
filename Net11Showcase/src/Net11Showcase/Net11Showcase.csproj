@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- TFM net11.0 => C# 15 mặc định (union, closed, with(...), extension indexer). Không cần LangVersion. -->
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Net11Showcase</RootNamespace>
+
+    <!--
+      ★ .NET 11 — Runtime Async (opt-in cho code ứng dụng)
+      Hữu ích: async method được runtime xử lý trực tiếp thay vì compiler sinh state machine
+               => ít allocation, stack trace gọn khi debug/profiling.
+               Micro-benchmark của MS: chuỗi async hoàn thành đồng bộ 21.2ns/144B -> 6.2ns/0B.
+      .NET 10: không có. Framework ASP.NET Core 11 đã compile sẵn runtime-async nên app net11.0
+               được hưởng lợi kể cả khi KHÔNG bật dòng này; dòng này chỉ áp cho code của bạn.
+      Trade-off: chưa nên bật đại trà production; test kỹ AsyncLocal/ExecutionContext, công cụ APM.
+                 Tắt: xoá dòng dưới hoặc <UseRuntimeAsync>false</UseRuntimeAsync>.
+    -->
+    <Features>runtime-async=on</Features>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+
+    <!-- Chỉ cần SDK + exporter. KHÔNG còn cần OpenTelemetry.Instrumentation.AspNetCore (xem Program.cs). -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.*" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.*" />
+    <PackageReference Include="OpenTelemetry.Exporter.Console" Version="1.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\ValidationMessages.vi.resx" />
+  </ItemGroup>
+
+</Project>

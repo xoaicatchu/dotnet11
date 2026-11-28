@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CleanClinic — Đặt lịch khám</title>
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+<main>
+  <div class="bar">
+    <p class="eyebrow">CleanClinic · .NET 11 · Clean Architecture · CQRS</p>
+    <a href="staff.html">Nhân viên đăng nhập</a>
+  </div>
+  <h1>Đặt lịch khám</h1>
+  <p>Chọn bác sĩ, ngày và giờ còn trống. Đặt xong, bác sĩ nhận thông báo ngay trên màn hình của họ.</p>
+
+  <section class="card">
+    <div class="row">
+      <div><label for="doctor">Bác sĩ</label><select id="doctor"></select></div>
+      <div><label for="day">Ngày</label><input id="day" type="date" /></div>
+    </div>
+    <div class="slots" id="slots"></div>
+
+    <div class="panel" id="book" hidden>
+      <h2 id="bookTitle"></h2>
+      <div class="row">
+        <div><label for="name">Họ tên bệnh nhân</label><input id="name" autocomplete="name" /></div>
+        <div><label for="phone">Số điện thoại</label><input id="phone" inputmode="tel" autocomplete="tel" /></div>
+      </div>
+      <div style="margin-top:10px"><label for="reason">Lý do khám</label><input id="reason" /></div>
+      <div class="actions"><button id="doBook">Đặt lịch</button></div>
+    </div>
+    <div class="msg" id="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Request vừa chạy</h2>
+    <pre id="log">Chưa có request nào.</pre>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let slots = [], picked = null;
+
+async function call(method, url, body) {
+  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (method !== 'GET' || !res.ok)
+    $('log').textContent = method + ' ' + url + (body ? '\n' + JSON.stringify(body, null, 2) : '') + '\n\n→ ' + res.status + (data ? '\n' + JSON.stringify(data, null, 2) : '');
+  return { ok: res.ok, status: res.status, data };
+}
+const hhmm = iso => iso.slice(11, 16);
+const say = (text, ok) => { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+
+async function load() {
+  const r = await call('GET', '/api/doctors/' + $('doctor').value + '/schedule?day=' + $('day').value);
+  slots = r.ok ? r.data : [];
+  if (!slots.some(s => s.free && s.startsAt === picked)) picked = null;
+  $('slots').innerHTML = slots.map((s, i) =>
+    '<button type="button" class="slot' + (picked === s.startsAt ? ' sel' : '') + '" data-i="' + i + '"' + (s.free ? '' : ' disabled') + '>' +
+    hhmm(s.startsAt) + '<small>' + (s.free ? 'trống' : 'đã kín') + '</small></button>').join('');
+  $('book').hidden = !picked;
+  if (picked) $('bookTitle').textContent = 'Đặt khung ' + hhmm(picked);
+}
+
+$('slots').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.disabled) return; picked = slots[b.dataset.i].startsAt; say('', true); load(); };
+$('doctor').onchange = $('day').onchange = () => { picked = null; say('', true); load(); };
+$('doBook').onclick = async () => {
+  const r = await call('POST', '/api/appointments',
+    { patientName: $('name').value, phone: $('phone').value, doctorId: Number($('doctor').value), startsAt: picked, reason: $('reason').value });
+  const fields = r.data && r.data.errors ? Object.values(r.data.errors).flat().join('. ') : '';
+  say(r.ok ? 'Đã đặt lịch lúc ' + hhmm(picked) + '. Bác sĩ đã được báo.' : fields || (r.data && r.data.title) || 'Lỗi ' + r.status, r.ok);
+  if (r.ok) picked = null;
+  load();
+};
+
+(async () => {
+  $('day').value = new Date(Date.now() + 864e5 + 7 * 36e5).toISOString().slice(0, 10);
+  const r = await call('GET', '/api/doctors');
+  $('doctor').innerHTML = r.data.map(x => '<option value="' + x.id + '">' + x.name + ' · ' + x.specialty + '</option>').join('');
+  load();
+})();
+</script>
+</body>
+</html>

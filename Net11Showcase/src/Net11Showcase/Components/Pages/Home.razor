@@ -1,0 +1,220 @@
+@page "/"
+
+<PageTitle>.NET 11 trong thực tế — Net11 Showcase</PageTitle>
+
+<section class="hero">
+    <p class="eyebrow">.NET 11 · phát hành 10/11/2026 · hỗ trợ tới 14/11/2028</p>
+    <h1>Ít code hơn.<br /><span class="grad">Ít lỗi production hơn.</span><br />Ít server phải lo hơn.</h1>
+    <p class="lead">Trang này không liệt kê tính năng. Nó đi qua những tình huống team web gặp hằng tuần: đăng ký trùng tài khoản, form lỗi token khi scale, đối soát cuối ngày, flash sale làm sập DB. Với mỗi tình huống: .NET 10 bắt bạn làm gì, .NET 11 xử lý thế nào, và bấm vào là thấy nó chạy thật.</p>
+    <div class="actions">
+        <a class="btn" href="#tinh-huong">Xem 9 tình huống</a>
+        <a class="btn secondary" href="#nang-cap">Có nên nâng cấp?</a>
+    </div>
+    <div class="stats">
+        <div class="stat"><b>22–29%</b><span>nhanh hơn ở các query EF Core phổ biến (số đo của Microsoft)</span></div>
+        <div class="stat"><b>0</b><span>token chống CSRF phải tự quản lý khi chạy nhiều server</span></div>
+        <div class="stat"><b>1 dòng</b><span>để có tracing OpenTelemetry chuẩn cho mọi request</span></div>
+        <div class="stat"><b>Ngang LTS</b><span>hết hỗ trợ cùng ngày với .NET 10 LTS</span></div>
+    </div>
+</section>
+
+<h2>Ai được gì khi lên .NET 11</h2>
+<div class="grid personas">
+    @foreach (var p in Personas)
+    {
+        <article class="card persona">
+            <span class="persona-icon">@p.Icon</span>
+            <h3>@p.Who</h3>
+            <ul>
+                @foreach (var b in p.Gains) { <li>@b</li> }
+            </ul>
+        </article>
+    }
+</div>
+
+<h2 id="tinh-huong">9 tình huống thực tế</h2>
+<p class="lead section-lead">Mỗi thẻ bắt đầu từ vấn đề người dùng hoặc team gặp phải, không bắt đầu từ tên API.</p>
+<div class="grid scenarios">
+    @foreach (var s in Scenarios)
+    {
+        <article class="card scenario">
+            <div class="row"><span class="tag">@s.Area</span><span class="tag ok">@s.Feature</span></div>
+            <h3 class="problem">@s.Problem</h3>
+            <p>@s.Story</p>
+            <div class="compare">
+                <div class="old"><b>.NET 10:</b> @s.Before</div>
+                <div class="new"><b>.NET 11:</b> @s.After</div>
+            </div>
+            <p class="value"><b>Giá trị thực tế:</b> @s.Value</p>
+            @if (s.Caveat is not null)
+            {
+                <p class="caveat"><b>Lưu ý:</b> @s.Caveat</p>
+            }
+            <div class="foot">
+                @if (s.Link is not null)
+                {
+                    <a class="btn sm" href="@s.Link">@s.LinkText</a>
+                }
+                else
+                {
+                    <span class="muted small">Cần đăng nhập JWT nên không demo công khai; mã nguồn có trong Hubs/OrderHub.cs</span>
+                }
+            </div>
+        </article>
+    }
+</div>
+
+<h2 id="nang-cap">Có nên nâng cấp ngay?</h2>
+<div class="verdict">
+    <article class="card">
+        <h3>✅ Nên lên .NET 11</h3>
+        <ul>
+            <li>Dự án mới bắt đầu từ nay tới giữa 2027.</li>
+            <li>Có nhiều nghiệp vụ trạng thái (đơn hàng, hồ sơ, thanh toán) dễ bị quên case.</li>
+            <li>Nhiều validation phải hỏi DB hoặc API ngoài.</li>
+            <li>Đang chạy nhiều instance và từng gặp lỗi antiforgery token.</li>
+            <li>Team có test tự động, quen nâng cấp hằng năm.</li>
+        </ul>
+    </article>
+    <article class="card">
+        <h3>⏸ Ở lại .NET 10 LTS</h3>
+        <ul>
+            <li>Hệ thống lớn, nhiều đối tác dùng file OpenAPI do app sinh ra.</li>
+            <li>Máy chủ CPU đời cũ (không hỗ trợ x86-64-v2), SQL Server 2019 trở xuống.</li>
+            <li>Có luồng form post từ domain khác (OIDC form_post, IPN cổng thanh toán) chưa kịp kiểm thử lại.</li>
+            <li>Không có người theo dõi breaking change trước khi lên .NET 12 LTS (11/2027).</li>
+        </ul>
+    </article>
+</div>
+
+<h2>Chi phí nâng cấp: những gì chúng tôi vấp phải thật</h2>
+<p class="lead section-lead">Khi dựng chính trang này trên .NET 11.0.0, build chạy ngay nhưng lúc chạy thật lộ ra các vấn đề sau. Đây là thứ bạn nên dự trù thời gian để kiểm tra.</p>
+<div class="card pitfalls">
+    <ol>
+        @foreach (var x in Pitfalls)
+        {
+            <li><b>@x.Symptom</b> <span class="muted">— @x.Cause</span></li>
+        }
+    </ol>
+</div>
+
+<div class="cta card">
+    <h3>Muốn tự kiểm chứng?</h3>
+    <p>Mọi tình huống ở trên đều gọi API thật đang chạy trên .NET 11. Trang Playground cho bạn xem status code, header nén và JSON trả về.</p>
+    <div class="actions"><a class="btn" href="/playground">Mở API Playground</a><a class="btn secondary" href="/openapi/v1.json">Xem OpenAPI 3.2</a></div>
+</div>
+
+@code {
+    private sealed record Persona(string Icon, string Who, string[] Gains);
+    private sealed record Scenario(string Area, string Feature, string Problem, string Story, string Before, string After, string Value, string? Caveat, string? Link, string LinkText = "Xem chạy thật");
+    private sealed record Pitfall(string Symptom, string Cause);
+
+    private static readonly Persona[] Personas =
+    [
+        new("📈", "Chủ sản phẩm / quản lý",
+        [
+            "Ít sự cố lỗi 500 do quên xử lý trạng thái mới: lỗi bị chặn ngay lúc build.",
+            "Thời gian hỗ trợ không bị rút ngắn: .NET 11 hết hạn cùng ngày với .NET 10 LTS.",
+            "Trang đông khách tốn ít tài nguyên DB hơn, chi phí hạ tầng tăng chậm hơn khi lượng truy cập tăng.",
+        ]),
+        new("🧭", "Tech lead",
+        [
+            "Rule nghiệp vụ (kiểm tra trùng, kiểm tra tồn kho) nằm một chỗ thay vì rải trong controller.",
+            "Bớt package bên ngoài phải theo dõi (OneOf, OTel instrumentation).",
+            "Code review dễ hơn: compiler đã bắt case thiếu, reviewer không phải dò.",
+        ]),
+        new("⌨️", "Developer",
+        [
+            "Viết Result type bằng union của ngôn ngữ, không cần thư viện.",
+            "FULL JOIN, MaxBy viết bằng LINQ, không phải hạ xuống SQL thô.",
+            "Form SSR không cần token antiforgery, lỗi nhập liệu hiện ngay trên trình duyệt.",
+        ]),
+        new("🛠", "DevOps / SRE",
+        [
+            "Scale ngang thêm server mà không phải chia sẻ Data Protection key cho CSRF.",
+            "Trace HTTP chuẩn OpenTelemetry có sẵn, đẩy thẳng vào Grafana, Datadog hoặc Aspire.",
+            "Nén Zstandard cho API: ít băng thông, ít CPU hơn Brotli ở mức nén tương đương.",
+        ]),
+    ];
+
+    private static readonly Scenario[] Scenarios =
+    [
+        new("Đăng ký / hồ sơ", "Async validation",
+            "Người dùng đăng ký bằng email đã tồn tại và nhận về lỗi khó hiểu",
+            "Kiểm tra trùng email, số điện thoại hay mã khách hàng đều phải hỏi database. Validation attribute cũ không gọi được DB theo kiểu async.",
+            "Kiểm tra trùng viết tay trong từng controller. Mỗi dev viết một kiểu, thông báo lỗi lệch nhau, và chỗ nào quên là dữ liệu trùng lọt vào hệ thống.",
+            "Viết một lần thành attribute [UniqueEmail] chạy bất đồng bộ trong pipeline validation. Lỗi trả về cùng định dạng, bằng tiếng Việt, trước khi vào nghiệp vụ.",
+            "Một chỗ định nghĩa rule, mọi API dùng lại. Lỗi trả về nhất quán cho frontend và mobile.",
+            "Vẫn cần unique index trong DB làm chốt chặn cuối khi hai người đăng ký cùng lúc.",
+            "/playground#validation"),
+        new("Hạ tầng / bảo mật", "CSRF tự động",
+            "Chạy 3 server sau load balancer, form thỉnh thoảng báo \"token không hợp lệ\"",
+            "Lỗi kiểu lúc có lúc không: người dùng mở form ở server A, bấm gửi thì request rơi vào server B.",
+            "Token antiforgery phụ thuộc Data Protection key. Phải cấu hình lưu key chung (Redis hoặc Blob) cho mọi server, quên là lỗi ngẫu nhiên, rất khó tái hiện.",
+            "Kiểm tra CSRF dựa trên header Sec-Fetch-Site do trình duyệt tự gửi. Không token, không key, không trạng thái: thêm bao nhiêu server cũng không lỗi.",
+            "Bớt một loại sự cố khó debug. Scale ngang không cần thêm cấu hình.",
+            "Webhook cổng thanh toán (VNPay, MoMo) gửi form từ domain khác: phải tắt CSRF cho riêng endpoint đó và kiểm tra chữ ký HMAC.",
+            "/contact", "Gửi form thử"),
+        new("Đơn hàng", "Union types",
+            "Thêm trạng thái \"Đã ngừng bán\", một màn hình quên xử lý nên trả lỗi 500",
+            "Nghiệp vụ hay có kết quả nhiều nhánh: tìm thấy, không tồn tại, đã huỷ, đã ngừng bán. Mỗi lần thêm nhánh mới là một lần dễ sót.",
+            "Dùng lớp kế thừa kèm nhánh mặc định trả 500. Thêm trạng thái mới thì compiler im lặng, lỗi chỉ lộ ra khi khách gặp.",
+            "Khai báo union ProductLookup(Tìm thấy, Không tồn tại, Ngừng bán). Thiếu nhánh nào là build báo lỗi ngay.",
+            "Lỗi bị bắt từ máy dev, không chờ tới production. OpenAPI mô tả đủ các trường hợp cho frontend.",
+            null, "/playground#union"),
+        new("Kế toán", "EF Core 11 FullJoin",
+            "Đối soát cuối ngày: có đơn mà tiền không về, tiền về mà không thấy đơn",
+            "Báo cáo đối soát cần cả hai phía: đơn chưa thanh toán và giao dịch không khớp đơn nào.",
+            "LINQ không có FULL JOIN. Phải ghép hai LEFT JOIN rồi Union, hoặc viết SQL thô và tự map.",
+            "Viết FullJoin(...) bằng LINQ, EF Core 11 dịch thẳng thành FULL JOIN. Thêm vào đó, query có Include cũng bỏ được JOIN thừa nên chạy nhanh hơn.",
+            "Báo cáo viết nhanh, ít bug, vẫn giữ kiểu dữ liệu mạnh của C#.",
+            null, "/playground#efcore"),
+        new("Bán hàng", "Blazor CacheView",
+            "Giờ flash sale, trang danh mục làm database quá tải",
+            "Hàng nghìn người cùng mở một trang danh mục, mỗi lượt tải đều query lại DB, trong khi danh mục gần như không đổi.",
+            "OutputCache chỉ cache được cả trang. Trang có phần riêng cho từng người (giỏ hàng, lời chào) thì không cache được, đành để DB gánh.",
+            "Bọc riêng phần danh sách trong <CacheView>. Phần nặng render một lần dùng cho mọi người, phần riêng của từng người vẫn động.",
+            "DB chịu tải ít đi nhiều lần vào giờ cao điểm, không cần thêm Redis hay đổi kiến trúc.",
+            "Không đặt dữ liệu riêng của từng người trong vùng cache, nếu không sẽ lộ dữ liệu giữa các khách.",
+            "/catalog", "Xem trang sản phẩm"),
+        new("Báo cáo", "JSON Lines streaming",
+            "Xuất báo cáo 500.000 dòng làm server hết RAM",
+            "Phòng kế toán hoặc cơ quan quản lý cần file dữ liệu lớn. Gom hết vào bộ nhớ rồi mới trả thì server có thể sập.",
+            "Phải tự viết vòng lặp ghi từng dòng và flush, hoặc trả một mảng JSON khổng lồ mà phía nhận phải đọc hết mới xử lý được.",
+            "SerializeAsyncEnumerable ghi từng dòng JSON ngay khi đọc từ DB. RAM đứng yên, phía nhận xử lý được ngay dòng đầu tiên.",
+            "Xuất file lớn an toàn, công cụ dữ liệu (BigQuery, Spark, jq) đọc trực tiếp được.",
+            null, "/playground#jsonl"),
+        new("Realtime", "SignalR auth refresh",
+            "Màn hình gọi số, dashboard realtime tự rớt kết nối mỗi 15 phút",
+            "Token đăng nhập ngắn hạn cho an toàn. Nhưng khi token hết hạn, kết nối realtime bị cắt và màn hình nhấp nháy, mất dữ liệu đang chờ.",
+            "Hoặc chấp nhận bị ngắt kết nối định kỳ, hoặc để kết nối sống với token đã hết hạn (lỗ hổng bảo mật).",
+            "Client làm mới token ngay trên kết nối đang mở. Server kiểm tra người dùng mới vẫn là người cũ. Không ngắt, vẫn an toàn.",
+            "Màn hình chạy cả ngày không gián đoạn mà không phải nới lỏng bảo mật.",
+            null, null),
+        new("Tích hợp", "OpenAPI 3.2",
+            "Team mobile sinh client từ Swagger nhưng sai kiểu dữ liệu, phải sửa tay",
+            "API trả về nhiều dạng kết quả, có luồng sự kiện (SSE), có endpoint sắp bỏ. Tài liệu cũ mô tả không đủ nên client sinh ra sai.",
+            "OpenAPI 3.1 không mô tả được luồng SSE hay method QUERY. Muốn đánh dấu endpoint sắp bỏ phải viết transformer riêng.",
+            "OpenAPI 3.2 mặc định: mô tả đúng từng event SSE, các dạng kết quả của union (anyOf), method QUERY. Đánh [Obsolete] là tài liệu tự ghi \"sắp bỏ\".",
+            "Hợp đồng API khớp code. Bớt vòng hỏi đáp giữa backend, mobile và đối tác.",
+            "Gateway hoặc công cụ sinh client cũ có thể chưa đọc được 3.2. Khi đó cấu hình xuất bản 3.1.",
+            "/openapi/v1.json", "Xem tài liệu API"),
+        new("Vận hành", "OpenTelemetry native",
+            "Khách báo web chậm nhưng không biết chậm ở API nào",
+            "Muốn truy vết request trên production thì phải gắn instrumentation, nhưng thường chỉ làm sau khi đã có sự cố.",
+            "Phải cài thêm package instrumentation và giữ version khớp với framework.",
+            "Framework tự gắn thông tin chuẩn (route, mã lỗi, thời gian) vào mọi request. Một dòng AddSource là đẩy được sang hệ thống giám sát.",
+            "Có dữ liệu để khoanh vùng sự cố ngay từ ngày đầu chạy production.",
+            null, null),
+    ];
+
+    private static readonly Pitfall[] Pitfalls =
+    [
+        new("Windows chặn chạy app vừa build", "Smart App Control chặn DLL không ký số. Cần tắt trên máy dev."),
+        new("Union nhận cả số lẫn chuỗi báo lỗi \"ambiguous\"", "Mặc định API cho đọc số từ chuỗi. Phải đặt NumberHandling = Strict, nên client nào gửi số dạng chuỗi sẽ bị từ chối."),
+        new("Thông báo validation hiện ra key thay vì tiếng Việt", "Sai đường dẫn resource. Phải trỏ LocalizerProvider về file dùng chung."),
+        new("Endpoint filter không bắt lỗi JSON hỏng", "Filter chỉ chạy khi lỗi bind query/route. JSON body hỏng bị trả 400 trước khi filter chạy."),
+        new("Trang mất CSS khi deploy", "Chạy bản build thay vì bản publish: file nén sẵn (.gz) không đúng chỗ nên CSS trả về rỗng."),
+        new("Response .jsonl không được nén", "MIME application/jsonl không có trong danh sách nén mặc định. Phải thêm thủ công."),
+    ];
+}

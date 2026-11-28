@@ -1,0 +1,125 @@
+@page "/net10"
+
+<PageTitle>.NET 10 so với .NET 8 — Net11 Showcase</PageTitle>
+
+<VersionPage BasePath="/net10" OldLabel=".NET 8" NewLabel=".NET 10" Source="Features/Net10Endpoints.cs"
+             Eyebrow=".NET 8 → .NET 10 · gồm cả phần .NET 9 thêm vào"
+             Lead="Mười việc team web trên .NET 8 phải cài package ngoài hoặc tự viết, giờ nằm sẵn trong framework. Mỗi thẻ có nút gọi thẳng vào API của site này để xem kết quả thật."
+             Stats="_stats" Scenarios="_scenarios" Pitfalls="Pitfalls">
+    <Headline>.NET 8 hết bản vá từ 10/11/2026.<br /><span class="grad">Lên .NET 10 được nhiều hơn là bản vá.</span></Headline>
+</VersionPage>
+
+@code {
+    private static readonly Stat[] _stats =
+    [
+        new("10/11/2026", ".NET 8 và .NET 9 cùng hết hỗ trợ, không còn bản vá bảo mật"),
+        new("14/11/2028", ".NET 10 LTS được vá tới ngày này"),
+        new("50 → 1", "số lần query chạy khi 50 request cùng hụt cache"),
+        new("0 package", "phải cài thêm cho validation, OpenAPI, SSE"),
+    ];
+
+    private Scenario[] _scenarios = [];
+
+    protected override void OnInitialized() => _scenarios =
+    [
+        new("Hiệu năng", "HybridCache",
+            "Cache hết hạn đúng giờ cao điểm, 50 request cùng lao vào database",
+            "Báo cáo doanh thu được cache 5 phút. Đúng lúc cache hết hạn có 50 người đang mở trang, cả 50 cùng chạy lại câu query nặng nhất hệ thống.",
+            "IMemoryCache.GetOrCreateAsync không khoá theo key: 50 request hụt cache là 50 lần query. Muốn chặn phải tự viết SemaphoreSlim theo key hoặc cài thư viện ngoài.",
+            "HybridCache gộp các request cùng hụt một key: chạy query đúng 1 lần, 49 request còn lại chờ lấy chung kết quả. Thêm Redis vào là thành cache 2 tầng, không sửa code gọi.",
+            "Hết cảnh DB nhảy 100% CPU mỗi lần cache hết hạn. Bỏ được đoạn khoá tự viết.",
+            "Việc gộp chỉ diễn ra trong một process. Chạy 4 server thì mỗi server vẫn query 1 lần.",
+            [new("Bắn 50 request cùng lúc", "GET", "/api/net10/cache-stampede")]),
+
+        new("API", "Validation có sẵn",
+            "Đặt lịch khám thiếu số điện thoại vẫn lọt vào database",
+            "Minimal API trên .NET 8 nhận request rồi chạy thẳng vào handler. Attribute [Required] gắn trên model không có tác dụng gì.",
+            "Cài FluentValidation hoặc MiniValidation, hoặc tự viết endpoint filter. Mỗi dự án một kiểu, format lỗi trả về không giống nhau.",
+            "Một dòng AddValidation(). [Required], [Range], [RegularExpression] chạy trước handler, sai thì trả 400 theo chuẩn ProblemDetails kèm tên từng trường.",
+            "Dữ liệu rác bị chặn ở cửa. Frontend và mobile nhận cùng một format lỗi để tô đỏ đúng ô nhập.",
+            null,
+            [new("Gửi lịch khám sai 3 trường", "POST", "/api/net10/appointments", "{\"patientName\":\"\",\"phone\":\"12345\",\"room\":99}"),
+             new("Gửi đúng", "POST", "/api/net10/appointments", "{\"patientName\":\"Trần Văn An\",\"phone\":\"0901234567\",\"room\":3}")]),
+
+        new("Realtime", "Server-Sent Events",
+            "Màn hình gọi số chỉ cần server đẩy xuống, dựng SignalR là quá tay",
+            "Bảng gọi số ở phòng chờ, thanh tiến độ xuất file, trạng thái đơn hàng: dữ liệu chỉ đi một chiều từ server xuống trình duyệt.",
+            "Tự đặt header text/event-stream, tự ghép chuỗi \"data: ...\", tự flush từng dòng. Hoặc kéo cả SignalR vào chỉ để đẩy một chiều.",
+            "Trả về TypedResults.ServerSentEvents(luồng dữ liệu). Trình duyệt đọc bằng EventSource có sẵn, mất kết nối tự nối lại.",
+            "Realtime một chiều chạy qua HTTP thường: đi qua mọi proxy, không cần sticky session, không cần thư viện phía client.",
+            "Chỉ một chiều. Client cần gửi ngược lên qua cùng kết nối (chat, cộng tác) thì vẫn dùng SignalR.",
+            [new("Nghe 3 lượt gọi số", "GET", "/api/net10/queue/stream", Sse: true)]),
+
+        new("Tích hợp", "Task.WhenEach",
+            "Hỏi giá 3 hãng vận chuyển, khách phải chờ hãng chậm nhất",
+            "Trang thanh toán gọi song song 3 hãng. Hãng nhanh trả sau 0,3 giây, hãng chậm 1,8 giây, và khách nhìn vòng xoay suốt 1,8 giây.",
+            "Task.WhenAll chờ đủ cả 3 mới có kết quả. Muốn lấy dần phải tự viết vòng lặp Task.WhenAny rồi gỡ từng task khỏi danh sách.",
+            "await foreach trên Task.WhenEach: hãng nào xong trước xử lý trước. Ghép với SSE là giá hiện dần lên màn hình.",
+            "Khách thấy giá đầu tiên sau 0,3 giây thay vì 1,8 giây, cùng số lần gọi API.",
+            null,
+            [new("Lấy giá 3 hãng", "GET", "/api/net10/shipping-quotes", Sse: true)]),
+
+        new("Dữ liệu", "Guid v7",
+            "Mã đơn 1001, 1002 để lộ doanh số; đổi sang GUID thì index phình và chậm",
+            "Số tăng dần cho đối thủ đếm được mỗi ngày bạn có bao nhiêu đơn. GUID ngẫu nhiên thì giấu được, nhưng chèn lung tung khắp index nên ghi chậm dần.",
+            "Chỉ có Guid.NewGuid() ngẫu nhiên hoàn toàn. Muốn GUID có thứ tự phải cài package hoặc để database sinh.",
+            "Guid.CreateVersion7(): 48 bit đầu là thời điểm tạo, phần sau ngẫu nhiên. Không đoán được mã kế tiếp, mà sắp theo mã cũng là sắp theo thời gian.",
+            "Sinh mã ngay trong app (không cần hỏi DB), an toàn khi đưa lên URL, index không bị xé nhỏ.",
+            "SQL Server so sánh uniqueidentifier theo thứ tự byte riêng nên Guid v7 không tự tuần tự ở đó. PostgreSQL, MySQL (binary), SQLite thì đúng thứ tự.",
+            [new("Sinh 5 mã đơn", "GET", "/api/net10/order-ids")]),
+
+        new("Báo cáo", "LINQ LeftJoin",
+            "Lọc khách đã đăng ký mà chưa mua lần nào để gọi chăm sóc",
+            "Loại báo cáo \"có bên này, thiếu bên kia\" tuần nào cũng có người hỏi: khách chưa mua, sản phẩm chưa có đánh giá, nhân viên chưa chấm công.",
+            "LINQ không có LEFT JOIN. Phải viết GroupJoin + SelectMany + DefaultIfEmpty, ba toán tử lồng nhau mà người mới đọc không hiểu, viết sai là thành INNER JOIN.",
+            "members.LeftJoin(purchases, ...) dịch thẳng thành LEFT JOIN. Có cả RightJoin.",
+            "Câu query đọc giống câu SQL trong đầu. Bớt một chỗ hay bị viết sai trong code review.",
+            null,
+            [new("Xem danh sách", "GET", "/api/net10/members-never-bought")]),
+
+        new("Bảo mật dữ liệu", "Query filter có tên",
+            "Mở thùng rác cho phòng khám A, lộ luôn hồ sơ đã xoá của phòng khám B",
+            "Phần mềm nhiều chi nhánh dùng chung database thường có hai bộ lọc tự động: chỉ lấy dữ liệu chưa xoá, và chỉ lấy dữ liệu của chi nhánh đang đăng nhập.",
+            "Mỗi bảng chỉ có một filter nên hai điều kiện bị gộp làm một. Màn hình thùng rác gọi IgnoreQueryFilters() để thấy dữ liệu đã xoá, và tắt luôn điều kiện chi nhánh.",
+            "Đặt tên cho từng filter. Thùng rác chỉ tắt filter \"SoftDelete\", filter \"Tenant\" vẫn chạy.",
+            "Chặn được một kiểu rò dữ liệu giữa các khách hàng mà test thông thường khó bắt.",
+            null,
+            [new("Mở thùng rác của phòng khám A", "GET", "/api/net10/documents/trash?tenant=phong-kham-a")]),
+
+        new("Bảo mật", "JSON chặn khoá trùng",
+            "Một request có hai trường amount: tường lửa đọc 100 nghìn, ứng dụng đọc 99 triệu",
+            "Lớp kiểm tra phía trước (WAF, gateway, service duyệt hạn mức) đọc giá trị đầu tiên. System.Text.Json lấy giá trị cuối cùng. Kẻ tấn công gửi cả hai.",
+            "Không có tuỳ chọn nào để từ chối. Muốn chặn phải tự viết converter hoặc đọc JSON thủ công.",
+            "AllowDuplicateProperties = false: gặp khoá trùng là báo lỗi, request bị trả 400.",
+            "Đóng một lỗ hổng lệch cách đọc giữa các lớp, chỉ bằng một dòng cấu hình.",
+            null,
+            [new("Gửi lệnh chuyển tiền có 2 amount", "POST", "/api/net10/transfer", "{\"to\":\"0123456789\",\"amount\":100000,\"amount\":99000000}")]),
+
+        new("Triển khai", "MapStaticAssets",
+            "Deploy xong khách vẫn thấy giao diện cũ, phải nhắn họ bấm Ctrl+F5",
+            "File app.css đổi nội dung nhưng giữ nguyên tên, trình duyệt và CDN cứ dùng bản đã lưu.",
+            "UseStaticFiles phục vụ file nguyên trạng. Muốn tên file đổi theo nội dung phải thêm asp-append-version hoặc bước build riêng; nén thì nén lại ở mỗi request.",
+            "MapStaticAssets gắn mã băm nội dung vào tên file lúc build, nén sẵn ở mức cao nhất, và cho cache vĩnh viễn. Đổi một ký tự trong CSS là ra tên file mới.",
+            "Khách luôn nhận bản mới ngay sau deploy. File không đổi thì trình duyệt không tải lại.",
+            null,
+            [new("Xem header của app.css", "GET", Assets["app.css"], HeadersOnly: true)]),
+
+        new("Tài liệu API", "OpenAPI có sẵn",
+            "Sinh Swagger phải phụ thuộc Swashbuckle, mỗi lần nâng .NET lại chờ package theo kịp",
+            "Template dự án từ .NET 9 đã bỏ Swashbuckle. Dự án .NET 8 vẫn sinh tài liệu API bằng một package ngoài framework.",
+            "Cài Swashbuckle hoặc NSwag, cấu hình riêng, không hỗ trợ Native AOT.",
+            "AddOpenApi() + MapOpenApi() là có file mô tả API, ra cùng đợt với framework. .NET 10 sinh chuẩn OpenAPI 3.1.",
+            "Bớt một package phải canh phiên bản. Tài liệu API luôn khớp phiên bản .NET đang chạy.",
+            "Chỉ sinh file JSON, không kèm giao diện. Cần trang thử API thì gắn Scalar hoặc Swagger UI trỏ vào file này. Site này chạy .NET 11 nên file ghi 3.2.",
+            Link: "/openapi/v1.json", LinkText: "Mở file OpenAPI của site"),
+    ];
+
+    private static readonly Pitfall[] Pitfalls =
+    [
+        new("App mobile gọi API chưa đăng nhập, trước nhận 302 giờ nhận 401", "Cookie authentication trên .NET 10 trả 401/403 cho endpoint API thay vì chuyển hướng về trang login. Đúng hơn, nhưng client nào đang bắt 302 phải sửa."),
+        new("Chạy migration lúc khởi động bị ném lỗi \"pending model changes\"", "Từ EF Core 9, Migrate() báo lỗi nếu model đã đổi mà chưa tạo migration. Tạo migration còn thiếu, đừng tắt cảnh báo."),
+        new("Dockerfile cài gói bằng apt bị lỗi hoặc ra phiên bản khác", "Image mặc định của .NET 10 dựa trên Ubuntu thay cho Debian. Kiểm tra lại tên gói và script cài đặt trong Dockerfile."),
+        new("Code có biến tên field trong property không biên dịch hoặc đổi nghĩa", "C# 14 dùng field làm từ khoá trong property. Đổi tên biến hoặc viết @field."),
+        new("Code tuỳ biến tài liệu OpenAPI (transformer) lỗi biên dịch", "Microsoft.OpenApi lên bản 2.x đổi kiểu dữ liệu của schema. WithOpenApi() cũng bị đánh dấu lỗi thời."),
+    ];
+}

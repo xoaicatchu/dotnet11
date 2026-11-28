@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CleanClinic — Lịch đã đặt</title>
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+<main>
+  <div class="bar">
+    <p class="eyebrow">CleanClinic · Nhân viên</p>
+    <a href="./">Trang đặt lịch</a>
+  </div>
+
+  <section id="login" hidden>
+    <h1>Đăng nhập</h1>
+    <form class="card" id="loginForm">
+      <div class="row">
+        <div><label for="username">Tên đăng nhập</label><input id="username" autocomplete="username" autocapitalize="none" /></div>
+        <div><label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="current-password" /></div>
+      </div>
+      <div class="actions"><button>Đăng nhập</button></div>
+      <div class="msg err" id="loginMsg"></div>
+    </form>
+    <div class="card" id="demo" hidden>
+      <h2>Tài khoản dùng thử</h2>
+      <p id="demoText"></p>
+      <p style="margin-top:8px;font-size:14px">Khối này chỉ hiện khi <code>Demo:ShowAccounts</code> bật. Tắt đi trước khi dùng thật.</p>
+    </div>
+  </section>
+
+  <section id="app" hidden>
+    <div class="bar">
+      <h1 id="title">Lịch đã đặt</h1>
+      <button class="ghost sm" id="logout">Đăng xuất</button>
+    </div>
+    <p><span class="tag" id="who"></span> &nbsp;<span class="dot" id="dot"></span><span id="live">Đang kết nối…</span></p>
+
+    <div class="card">
+      <div class="row">
+        <div id="doctorBox" hidden><label for="doctor">Bác sĩ</label><select id="doctor"></select></div>
+        <div><label for="from">Từ ngày</label><input id="from" type="date" /></div>
+        <div><label for="days">Xem</label><select id="days"><option value="1">1 ngày</option><option value="7" selected>7 ngày</option><option value="30">30 ngày</option></select></div>
+      </div>
+      <div id="cancelBox" style="margin-top:10px" hidden><label for="cancelReason">Lý do khi bấm Huỷ</label><input id="cancelReason" value="Phòng khám báo huỷ" /></div>
+      <div id="list"></div>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card">
+      <div class="bar"><h2 style="margin:0">Thông báo</h2><button class="ghost sm" id="askNotify">Bật thông báo của trình duyệt</button></div>
+      <ul class="feed" id="feed"><li id="feedEmpty">Chưa có. Thử đặt một lịch ở trang đặt lịch (mở bằng máy khác hoặc tab khác).</li></ul>
+    </div>
+  </section>
+</main>
+<div id="toasts"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hhmm = iso => iso.slice(11, 16);
+const ddmm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+let me = null, source = null, fresh = null, unread = 0;
+
+async function call(method, url, body) {
+  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (res.status === 401 && me) { me = null; start(); }
+  return { ok: res.ok, status: res.status, data };
+}
+const say = (text, ok) => { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+
+async function start() {
+  const r = await call('GET', '/api/auth/me');
+  $('login').hidden = r.ok; $('app').hidden = !r.ok;
+  if (!r.ok) {
+    if (source) { source.close(); source = null; }
+    const d = await call('GET', '/api/auth/demo-accounts');
+    $('demo').hidden = !(d.ok && d.data.password);
+    if (d.ok && d.data.password) $('demoText').innerHTML = 'Tên đăng nhập: ' + d.data.usernames.map(u => '<code>' + esc(u) + '</code>').join(' ') + '<br>Mật khẩu chung: <code>' + esc(d.data.password) + '</code>';
+    return;
+  }
+  me = r.data;
+  const admin = me.role === 'Admin';
+  $('who').textContent = me.displayName + ' · ' + (admin ? 'Quản trị viên' : 'Bác sĩ');
+  $('title').textContent = admin ? 'Lịch đã đặt' : 'Lịch khám của tôi';
+  $('doctorBox').hidden = $('cancelBox').hidden = !admin;
+  if (admin) {
+    const docs = await call('GET', '/api/doctors');
+    $('doctor').innerHTML = '<option value="">Tất cả bác sĩ</option>' + docs.data.map(x => '<option value="' + x.id + '">' + esc(x.name) + '</option>').join('');
+  }
+  $('from').value = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  load(); listen();
+}
+
+async function load() {
+  const q = '/api/appointments?from=' + $('from').value + '&days=' + $('days').value + (me.role === 'Admin' && $('doctor').value ? '&doctorId=' + $('doctor').value : '');
+  const r = await call('GET', q);
+  if (!r.ok) return;
+  let html = '', day = '';
+  for (const a of r.data) {
+    if (a.startsAt.slice(0, 10) !== day) { day = a.startsAt.slice(0, 10); html += '<h3>Ngày ' + ddmm(a.startsAt) + '</h3>'; }
+    html += '<div class="appt' + (a.id === fresh ? ' new' : '') + '"><div class="time">' + hhmm(a.startsAt) + '</div><div><div class="who">' + esc(a.patientName) +
+      ' <span class="tag ' + (a.status === 'CheckedIn' ? 'ok' : 'warn') + '">' + (a.status === 'CheckedIn' ? 'Đã tới' : 'Chờ khám') + '</span></div><div class="sub">' +
+      esc(a.phone) + ' · ' + esc(a.reason) + (me.role === 'Admin' ? ' · ' + esc(a.doctorName) : '') + '</div></div><div class="actions" style="margin:0">' +
+      (me.role === 'Admin' && a.status === 'Scheduled' ? '<button class="ghost sm" data-act="check-in" data-id="' + a.id + '">Check-in</button><button class="ghost sm" data-act="cancel" data-id="' + a.id + '">Huỷ</button>' : '') + '</div></div>';
+  }
+  $('list').innerHTML = html || '<p style="margin-top:14px">Không có lịch nào trong khoảng này.</p>';
+  fresh = null;
+}
+
+// Kết nối SSE: server đẩy xuống ngay khi có lịch mới, không cần tải lại trang. Rớt mạng thì trình duyệt tự nối lại.
+function listen() {
+  if (source) source.close();
+  source = new EventSource('/api/notifications/stream');
+  source.onopen = () => { $('dot').className = 'dot on'; $('live').textContent = 'Đang nhận thông báo tức thời'; };
+  source.onerror = () => { $('dot').className = 'dot'; $('live').textContent = 'Mất kết nối, đang nối lại…'; };
+  source.addEventListener('notification', e => {
+    const n = JSON.parse(e.data);
+    if (n.kind === 'ping') return;
+    const isNew = n.kind === 'scheduled';
+    const title = isNew ? 'Lịch mới: ' + hhmm(n.startsAt) + ' ngày ' + ddmm(n.startsAt) : 'Đã huỷ lịch ' + hhmm(n.startsAt) + ' ngày ' + ddmm(n.startsAt);
+    const body = n.patientName + ' · ' + n.reason + (me.role === 'Admin' ? ' · ' + n.doctorName : '');
+    const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = '<b>' + esc(title) + '</b>' + esc(body);
+    $('toasts').appendChild(t); setTimeout(() => t.remove(), 8000);
+    const li = document.createElement('li'); li.innerHTML = '<b>' + esc(title) + '</b> · ' + esc(body) + ' <span class="tag">' + new Date().toTimeString().slice(0, 8) + '</span>';
+    if ($('feedEmpty')) $('feedEmpty').remove();
+    $('feed').prepend(li);
+    if (document.hidden) document.title = '(' + (++unread) + ') Lịch mới — CleanClinic';
+    if (window.Notification && Notification.permission === 'granted') new Notification(title, { body });
+    if (isNew) fresh = n.appointmentId;
+    load();
+  });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { unread = 0; document.title = 'CleanClinic — Lịch đã đặt'; } });
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const r = await call('POST', '/api/auth/login', { username: $('username').value, password: $('password').value });
+  $('loginMsg').textContent = r.ok ? '' : r.status === 429 ? 'Thử quá nhiều lần, chờ một phút.' : (r.data && r.data.title) || 'Lỗi ' + r.status;
+  if (r.ok) { $('password').value = ''; start(); }
+};
+$('logout').onclick = async () => { await call('POST', '/api/auth/logout'); me = null; start(); };
+$('doctor').onchange = $('from').onchange = $('days').onchange = load;
+$('askNotify').onclick = async () => { if (window.Notification) $('askNotify').textContent = (await Notification.requestPermission()) === 'granted' ? 'Đã bật thông báo trình duyệt' : 'Trình duyệt chưa cho phép'; };
+$('list').onclick = async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const cancel = b.dataset.act === 'cancel';
+  const r = await call('POST', '/api/appointments/' + b.dataset.id + '/' + b.dataset.act, cancel ? { reason: $('cancelReason').value } : null);
+  say(r.ok ? (cancel ? 'Đã huỷ lịch' : 'Đã check-in') : (r.data && r.data.title) || 'Lỗi ' + r.status, r.ok);
+  load();
+};
+start();
+</script>
+</body>
+</html>
