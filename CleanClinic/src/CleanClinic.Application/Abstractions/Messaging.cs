@@ -1,42 +1,20 @@
 using CleanClinic.Domain.Common;
+using MediatR;
 
 namespace CleanClinic.Application.Abstractions;
 
-// CQRS: command đổi trạng thái, query chỉ đọc. Cả hai đi qua ISender và chuỗi IPipelineBehavior.
-public interface IRequest<TResponse>;
-public interface ICommandMarker;
-public interface ICommand : IRequest<Result>, ICommandMarker;
-public interface ICommand<T> : IRequest<Result<T>>, ICommandMarker;
+// CQRS trên MediatR: command đổi trạng thái, query chỉ đọc. Controller gọi ISender.Send của MediatR.
+public interface IBaseCommand;
+public interface ICommand : IRequest<Result>, IBaseCommand;
+public interface ICommand<T> : IRequest<Result<T>>, IBaseCommand;
 public interface IQuery<T> : IRequest<Result<T>>;
 
-public interface IRequestHandler<in TRequest, TResponse> where TRequest : IRequest<TResponse>
-{
-    Task<TResponse> Handle(TRequest request, CancellationToken ct);
-}
+public interface ICommandHandler<TCommand> : IRequestHandler<TCommand, Result> where TCommand : ICommand;
+public interface ICommandHandler<TCommand, T> : IRequestHandler<TCommand, Result<T>> where TCommand : ICommand<T>;
+public interface IQueryHandler<TQuery, T> : IRequestHandler<TQuery, Result<T>> where TQuery : IQuery<T>;
 
-public interface ICommandHandler<in TCommand> : IRequestHandler<TCommand, Result> where TCommand : ICommand;
-public interface ICommandHandler<in TCommand, T> : IRequestHandler<TCommand, Result<T>> where TCommand : ICommand<T>;
-public interface IQueryHandler<in TQuery, T> : IRequestHandler<TQuery, Result<T>> where TQuery : IQuery<T>;
-
-public interface IPipelineBehavior<in TRequest, TResponse> where TRequest : IRequest<TResponse>
-{
-    Task<TResponse> Handle(TRequest request, Func<Task<TResponse>> next, CancellationToken ct);
-}
-
-public interface ISender
-{
-    Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken ct = default);
-}
-
-public interface IValidator<in T>
-{
-    IEnumerable<(string Field, string Message)> Validate(T request);
-}
-
-public interface IDomainEventHandler<in TEvent> where TEvent : IDomainEvent
-{
-    Task Handle(TEvent domainEvent, CancellationToken ct);
-}
+// Bọc domain event thành notification của MediatR, để Domain không phải tham chiếu MediatR.
+public sealed record DomainEventNotification<TEvent>(TEvent Event) : INotification where TEvent : IDomainEvent;
 
 // Cổng ra hạ tầng. Infrastructure hiện thực, Application chỉ biết interface.
 public interface IUnitOfWork

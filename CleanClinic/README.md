@@ -9,7 +9,7 @@ src/
   CleanClinic.Domain          Không phụ thuộc gì. Aggregate, value object, domain event, Result/Error, interface repository.
   CleanClinic.Application     Chỉ biết Domain. Command, query, handler, validator, pipeline, interface ra hạ tầng.
   CleanClinic.Infrastructure  Chỉ biết Application. EF Core + SQLite, repository, read model, phát domain event.
-  CleanClinic.Api             Composition root. Minimal API, đổi Result thành HTTP, trang demo.
+  CleanClinic.Api             Composition root. Controller, RBAC theo quyền, đổi Result thành HTTP, trang demo.
 tests/
   CleanClinic.Tests           Domain, handler (repository giả), luật phụ thuộc giữa các lớp, API thật trên SQLite.
 ```
@@ -29,22 +29,39 @@ Một database, hai mô hình đọc/ghi tách ở mức code. Chưa tách datab
 
 ## Pipeline của mỗi request
 
-`LoggingBehavior -> ValidationBehavior -> UnitOfWorkBehavior -> Handler`
+`Controller -> MediatR ISender.Send -> LoggingBehavior -> ValidationBehavior -> UnitOfWorkBehavior -> Handler`
 
-- Validator chỉ kiểm hình thức (rỗng, quá dài). Luật nghiệp vụ nằm trong `Appointment`, `TimeSlot`, `PhoneNumber`.
-- Lỗi nghiệp vụ trả bằng `Result`, không ném exception. `Endpoints.ToProblem` đổi `ErrorType` thành 400/404/409/422.
-- Domain event phát sau khi commit; `ReminderOn*` xếp nhắc lịch mà handler đặt lịch không biết.
+- Mọi command/query là request của MediatR; ba behavior là `IPipelineBehavior` của MediatR.
+- Validator viết bằng FluentValidation, chỉ kiểm hình thức (rỗng, quá dài). Luật nghiệp vụ nằm trong `Appointment`, `TimeSlot`, `PhoneNumber`.
+- Lỗi nghiệp vụ trả bằng `Result`, không ném exception. `ApiController.ToProblem` đổi `ErrorType` thành 400/404/409/422.
+- Domain event phát sau khi commit dưới dạng `DomainEventNotification<T>` qua `IPublisher` của MediatR; `ReminderOn*`, `NotifyOn*` là `INotificationHandler`.
+
+## RBAC trên từng API
+
+Mỗi action khai báo quyền nó đòi; `Application/Accounts/Permissions.cs` giữ bảng vai trò -> quyền.
+
+| API | Khai báo | Quản trị viên | Bác sĩ |
+|---|---|---|---|
+| `GET /api/doctors`, `GET /api/doctors/{id}/schedule`, `POST /api/appointments` | `[AllowAnonymous]` | có | có |
+| `POST /api/auth/login`, `/logout`, `GET /api/auth/demo-accounts` | `[AllowAnonymous]` | có | có |
+| `GET /api/auth/me` | `[Authorize]` | có | có |
+| `GET /api/appointments` | `[HasPermission(appointments.read)]` | mọi bác sĩ | chỉ lịch của mình |
+| `GET /api/notifications/stream` | `[HasPermission(notifications.receive)]` | mọi thông báo | chỉ của mình |
+| `GET /api/appointments/{id}`, `POST .../reschedule`, `.../cancel`, `.../check-in` | `[HasPermission(appointments.manage)]` | có | 403 |
+| `GET /api/reminders` | `[HasPermission(reminders.read)]` | có | 403 |
+
+Test `Every_controller_action_declares_who_may_call_it` làm build đỏ nếu có action nào quên khai báo.
 
 ## Các quyết định và cái giá
 
 | Quyết định | Được | Mất |
 |---|---|---|
-| Mediator tự viết (`Pipeline.cs`) thay MediatR | Không dính giấy phép thương mại của MediatR, khoảng 30 dòng | Không có notification, stream như MediatR |
+| MediatR 12.5.0 (bản Apache-2.0 cuối) | Chuẩn quen thuộc, không cần license key | Không còn bản vá mới. Lên 13+ phải mua hoặc xin license key của Lucky Penny Software |
 | Application không tham chiếu EF Core | Đổi ORM hoặc DB không đụng nghiệp vụ, test handler không cần DB | Thêm lớp repository và read model |
 | Domain event phát sau commit, trong process | Đơn giản | App chết giữa commit và phát event thì mất event. Cần chắc chắn thì thêm outbox |
 | Nhắc lịch giữ trong RAM | Gọn để minh hoạ | Mất khi restart |
 | Kiểm trùng khung giờ ở handler + index unique | Báo lỗi đẹp ở trường hợp thường, DB chặn trường hợp đua nhau | Trường hợp đua trả 409 chung chung |
-| Command record dùng luôn làm body HTTP | Ít lớp trung gian | Đổi command là đổi API contract |
+| Request DTO riêng ở Api, map sang command | Đổi command không đổi API contract | Thêm một record cho mỗi API có body |
 
 ## Đăng nhập, phân quyền, thông báo tức thời
 

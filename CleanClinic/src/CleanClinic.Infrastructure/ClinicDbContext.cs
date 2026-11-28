@@ -3,6 +3,7 @@ using CleanClinic.Domain.Accounts;
 using CleanClinic.Domain.Appointments;
 using CleanClinic.Domain.Common;
 using CleanClinic.Domain.People;
+using MediatR;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -75,11 +76,12 @@ internal sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options,
             throw new ConflictException("Dữ liệu vừa bị người khác ghi trùng, hãy tải lại và thử lại");
         }
 
+        // Mỗi domain event được bọc thành DomainEventNotification<T> rồi phát qua MediatR.
+        var publisher = services.GetRequiredService<IPublisher>();
         foreach (var domainEvent in events)
         {
-            var handlerType = typeof(IDomainEventHandler<>).MakeGenericType(domainEvent.GetType());
-            foreach (var handler in services.GetServices(handlerType))
-                await (Task)handlerType.GetMethod("Handle")!.Invoke(handler, [domainEvent, ct])!;
+            var notificationType = typeof(DomainEventNotification<>).MakeGenericType(domainEvent.GetType());
+            await publisher.Publish(Activator.CreateInstance(notificationType, domainEvent)!, ct);
         }
     }
 }

@@ -2,6 +2,7 @@ using CleanClinic.Application.Abstractions;
 using CleanClinic.Application.Accounts;
 using CleanClinic.Domain.Appointments;
 using CleanClinic.Domain.Common;
+using MediatR;
 
 namespace CleanClinic.Application.Appointments;
 
@@ -37,20 +38,22 @@ public interface INotificationStream
     IAsyncEnumerable<NotificationDto> Subscribe(int? doctorId, CancellationToken ct);
 }
 
-internal sealed class NotifyOnScheduled(IClinicReadModel read, INotificationPublisher publisher) : IDomainEventHandler<AppointmentScheduled>
+internal sealed class NotifyOnScheduled(IClinicReadModel read, INotificationPublisher publisher)
+    : INotificationHandler<DomainEventNotification<AppointmentScheduled>>
 {
-    public async Task Handle(AppointmentScheduled e, CancellationToken ct)
+    public async Task Handle(DomainEventNotification<AppointmentScheduled> notification, CancellationToken ct)
     {
-        var a = await read.GetAppointmentAsync(e.AppointmentId, ct);
+        var a = await read.GetAppointmentAsync(notification.Event.AppointmentId, ct);
         if (a is not null) publisher.Publish(new("scheduled", a.DoctorId, a.Id, a.PatientName, a.DoctorName, a.StartsAt, a.Reason));
     }
 }
 
-internal sealed class NotifyOnCancelled(IClinicReadModel read, INotificationPublisher publisher) : IDomainEventHandler<AppointmentCancelled>
+internal sealed class NotifyOnCancelled(IClinicReadModel read, INotificationPublisher publisher)
+    : INotificationHandler<DomainEventNotification<AppointmentCancelled>>
 {
-    public async Task Handle(AppointmentCancelled e, CancellationToken ct)
+    public async Task Handle(DomainEventNotification<AppointmentCancelled> notification, CancellationToken ct)
     {
-        var a = await read.GetAppointmentAsync(e.AppointmentId, ct);
-        if (a is not null) publisher.Publish(new("cancelled", a.DoctorId, a.Id, a.PatientName, a.DoctorName, a.StartsAt, e.Reason));
+        var a = await read.GetAppointmentAsync(notification.Event.AppointmentId, ct);
+        if (a is not null) publisher.Publish(new("cancelled", a.DoctorId, a.Id, a.PatientName, a.DoctorName, a.StartsAt, notification.Event.Reason));
     }
 }

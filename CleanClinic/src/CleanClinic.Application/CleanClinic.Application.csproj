@@ -2,6 +2,9 @@
   <!-- Chỉ biết Domain. Không EF Core, không ASP.NET Core. -->
   <ItemGroup>
     <ProjectReference Include="..\CleanClinic.Domain\CleanClinic.Domain.csproj" />
+    <!-- 12.5.0 là bản MediatR cuối theo giấy phép Apache-2.0. Từ 13.0 phải có license key. -->
+    <PackageReference Include="MediatR" Version="12.5.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <InternalsVisibleTo Include="CleanClinic.Tests" />

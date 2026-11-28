@@ -1,4 +1,5 @@
 using CleanClinic.Api;
+using CleanClinic.Api.Controllers;
 using CleanClinic.Application.Abstractions;
 using CleanClinic.Infrastructure;
 
@@ -7,6 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Default") ?? "Data Source=cleanclinic.db");
 builder.Services.AddClinicAuth(builder.Configuration);
+// Thiếu trường thì để validator của Application báo lỗi theo một format, MVC không tự chặn trước.
+builder.Services.AddControllers(o => o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ConflictExceptionHandler>();
@@ -22,8 +25,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapOpenApi();
-app.MapAuthEndpoints();
-app.MapClinicEndpoints();
+app.MapControllers();
 
 app.Run();
 

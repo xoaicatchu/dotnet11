@@ -1,9 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
+using CleanClinic.Application.Accounts;
 using CleanClinic.Application.Abstractions;
 using CleanClinic.Application.Appointments;
 using CleanClinic.Domain.Appointments;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,19 +28,45 @@ public class ArchitectureTests
 
     [Fact]
     public void Application_knows_only_domain() =>
-        Assert.DoesNotContain(References(typeof(ISender)), name =>
+        Assert.DoesNotContain(References(typeof(IUnitOfWork)), name =>
             name is "CleanClinic.Infrastructure" or "CleanClinic.Api" ||
             name.StartsWith("Microsoft.EntityFrameworkCore") || name.StartsWith("Microsoft.AspNetCore") || name.StartsWith("Microsoft.Data"));
 
     [Fact]
     public void Handlers_are_internal_and_sealed()
     {
-        var handlers = typeof(ISender).Assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && t.GetInterfaces()
+        var handlers = typeof(IUnitOfWork).Assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && t.GetInterfaces()
             .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequestHandler<,>))).ToList();
 
         Assert.NotEmpty(handlers);
         Assert.All(handlers, h => Assert.True(h is { IsSealed: true, IsPublic: false }, h.Name));
     }
+
+    // Không API nào được quên khai báo ai được gọi: hoặc [HasPermission]/[Authorize], hoặc [AllowAnonymous].
+    [Fact]
+    public void Every_controller_action_declares_who_may_call_it()
+    {
+        var actions = typeof(Program).Assembly.GetTypes()
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
+            .SelectMany(t => t.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            .ToList();
+
+        Assert.NotEmpty(actions);
+        Assert.All(actions, a => Assert.True(
+            a.IsDefined(typeof(AuthorizeAttribute), true) || a.IsDefined(typeof(AllowAnonymousAttribute), true),
+            $"{a.DeclaringType!.Name}.{a.Name}"));
+    }
+
+    [Theory]
+    [InlineData("Admin", Permissions.AppointmentsManage, true)]
+    [InlineData("Admin", Permissions.RemindersRead, true)]
+    [InlineData("Doctor", Permissions.AppointmentsRead, true)]
+    [InlineData("Doctor", Permissions.NotificationsReceive, true)]
+    [InlineData("Doctor", Permissions.AppointmentsManage, false)]
+    [InlineData("Doctor", Permissions.RemindersRead, false)]
+    [InlineData("KhongCo", Permissions.AppointmentsRead, false)]
+    public void Role_permission_matrix(string role, string permission, bool allowed) =>
+        Assert.Equal(allowed, Permissions.Allows(role, permission));
 }
 
 // Đi trọn đường thật: HTTP -> endpoint -> pipeline -> handler -> EF Core -> SQLite.
@@ -131,6 +161,7 @@ public class ApiTests : IClassFixture<ApiTests.Factory>
         Assert.Equal(HttpStatusCode.Forbidden, cancel.StatusCode);
 
         var admin = await LoginAsync("admin");
+        Assert.Equal(HttpStatusCode.Forbidden, (await doctor.GetAsync("/api/reminders")).StatusCode);
         var all = await admin.GetFromJsonAsync<List<AppointmentDto>>(ListUrl());
         Assert.Contains(all!, a => a.DoctorId == 2);
         Assert.Contains(all!, a => a.DoctorId == 3);

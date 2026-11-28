@@ -2,6 +2,7 @@ using CleanClinic.Application.Abstractions;
 using CleanClinic.Domain.Appointments;
 using CleanClinic.Domain.Common;
 using CleanClinic.Domain.People;
+using FluentValidation;
 
 namespace CleanClinic.Application.Appointments;
 
@@ -9,13 +10,14 @@ namespace CleanClinic.Application.Appointments;
 public sealed record ScheduleAppointmentCommand(string PatientName, string Phone, int DoctorId, DateTimeOffset StartsAt, string Reason)
     : ICommand<Guid>;
 
-internal sealed class ScheduleAppointmentValidator : IValidator<ScheduleAppointmentCommand>
+internal sealed class ScheduleAppointmentValidator : AbstractValidator<ScheduleAppointmentCommand>
 {
-    public IEnumerable<(string Field, string Message)> Validate(ScheduleAppointmentCommand request)
+    public ScheduleAppointmentValidator()
     {
-        if (string.IsNullOrWhiteSpace(request.PatientName)) yield return ("patientName", "Phải nhập họ tên bệnh nhân");
-        if (string.IsNullOrWhiteSpace(request.Reason)) yield return ("reason", "Phải nhập lý do khám");
-        else if (request.Reason.Length > 200) yield return ("reason", "Lý do khám tối đa 200 ký tự");
+        RuleFor(c => c.PatientName).NotEmpty().WithMessage("Phải nhập họ tên bệnh nhân");
+        RuleFor(c => c.Reason).Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Phải nhập lý do khám")
+            .MaximumLength(200).WithMessage("Lý do khám tối đa 200 ký tự");
     }
 }
 
@@ -74,12 +76,9 @@ internal sealed class RescheduleAppointmentHandler(IAppointmentRepository appoin
 // ── Huỷ lịch ─────────────────────────────────────────────────────────────
 public sealed record CancelAppointmentCommand(Guid Id, string Reason) : ICommand;
 
-internal sealed class CancelAppointmentValidator : IValidator<CancelAppointmentCommand>
+internal sealed class CancelAppointmentValidator : AbstractValidator<CancelAppointmentCommand>
 {
-    public IEnumerable<(string Field, string Message)> Validate(CancelAppointmentCommand request)
-    {
-        if (string.IsNullOrWhiteSpace(request.Reason)) yield return ("reason", "Phải ghi lý do huỷ");
-    }
+    public CancelAppointmentValidator() => RuleFor(c => c.Reason).NotEmpty().WithMessage("Phải ghi lý do huỷ");
 }
 
 internal sealed class CancelAppointmentHandler(IAppointmentRepository appointments, TimeProvider clock)
