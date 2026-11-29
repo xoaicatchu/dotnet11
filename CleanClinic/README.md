@@ -2,6 +2,106 @@
 
 Mẫu Clean Architecture + CQRS trên .NET 11. Nghiệp vụ: đặt, dời, huỷ, check-in lịch khám.
 
+## Nhìn bằng biểu đồ
+
+### 1. Bốn lớp, mũi tên là "phụ thuộc vào"
+
+```mermaid
+flowchart TD
+    Api["<b>Api</b><br/>Controller, kiểm quyền, HTTP"]
+    App["<b>Application</b><br/>Command, query, handler MediatR"]
+    Dom["<b>Domain</b><br/>Luật nghiệp vụ đặt lịch"]
+    Inf["<b>Infrastructure</b><br/>EF Core, SQLite, SSE"]
+    Api --> App
+    Api --> Inf
+    Inf --> App
+    App --> Dom
+```
+
+`Domain` không biết ai. Đổi database hay đổi giao diện không đụng tới luật nghiệp vụ.
+
+### 2. Một lần bấm "Đặt lịch" đi qua đâu
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor BN as Bệnh nhân
+    participant C as AppointmentsController
+    participant M as MediatR pipeline
+    participant H as ScheduleAppointmentHandler
+    participant D as Domain (Appointment)
+    participant DB as SQLite
+    participant N as Notification hub
+    actor BS as Bác sĩ (staff.html)
+
+    BS-)N: mở kết nối SSE, chờ sẵn
+    BN->>C: POST /api/appointments
+    C->>M: Send(ScheduleAppointmentCommand)
+    M->>M: ghi log, FluentValidation
+    alt dữ liệu sai
+        M-->>C: Result lỗi Validation
+        C-->>BN: 400 kèm lỗi từng trường
+    else dữ liệu đúng
+        M->>H: Handle
+        H->>D: TimeSlot.Create, Appointment.Schedule
+        alt trùng giờ hoặc sai luật
+            H-->>C: Result lỗi
+            C-->>BN: 409 hoặc 422
+        else hợp lệ
+            H-->>M: Result thành công
+            M->>DB: SaveChanges (một lần)
+            M->>N: phát AppointmentScheduled
+            N-)BS: đẩy thông báo "Lịch mới"
+            C-->>BN: 201 Created
+        end
+    end
+```
+
+### 3. Command và query đi hai đường khác nhau
+
+```mermaid
+flowchart LR
+    Ctl["Controller"] --> Med["MediatR"]
+    Med -->|"Command: đặt, dời, huỷ"| CH["Command handler"]
+    Med -->|"Query: xem lịch"| QH["Query handler"]
+    CH --> Repo["Repository<br/>tải aggregate"]
+    Repo --> Agg["Appointment<br/>kiểm luật"]
+    Agg --> UoW["Unit of Work<br/>lưu một lần"]
+    QH --> RM["Read model<br/>join thẳng ra DTO"]
+    UoW --> DB[("SQLite")]
+    RM --> DB
+```
+
+### 4. Vai trò nào có quyền gì
+
+```mermaid
+flowchart LR
+    Admin(["Quản trị viên"])
+    Doctor(["Bác sĩ"])
+    P1["appointments.manage<br/>huỷ, dời, check-in"]
+    P2["reminders.read<br/>xem nhắc lịch"]
+    P3["appointments.read<br/>xem lịch đã đặt"]
+    P4["notifications.receive<br/>nhận thông báo tức thời"]
+    Admin --> P1
+    Admin --> P2
+    Admin --> P3
+    Admin --> P4
+    Doctor -.->|"chỉ của mình"| P3
+    Doctor -.->|"chỉ của mình"| P4
+```
+
+### 5. Vòng đời một lịch hẹn
+
+```mermaid
+stateDiagram-v2
+    [*] --> Scheduled: đặt lịch
+    Scheduled --> Scheduled: dời lịch
+    Scheduled --> CheckedIn: check-in (từ 30 phút trước giờ khám)
+    Scheduled --> Cancelled: huỷ (trước giờ khám ít nhất 2 giờ)
+    CheckedIn --> [*]
+    Cancelled --> [*]
+```
+
 ## Cấu trúc
 
 ```
