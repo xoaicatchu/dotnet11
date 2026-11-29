@@ -24,7 +24,8 @@
 .hero .note { margin-top: 14px; font-size: 15px; background: var(--warn-soft); color: var(--text); padding: 10px 14px; border-radius: 12px; max-width: 680px; }
 
 /* Sơ đồ trước/sau trong thẻ tình huống */
-.flow { margin: 4px 0 0; display: grid; gap: 6px; }
+.viz { margin: 4px 0 0; display: grid; gap: 10px; }
+.flow { display: grid; gap: 6px; }
 .flow .lane { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
 .flow .lane-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .flow .new .lane-label { color: var(--ok); }
@@ -55,3 +56,22 @@
 .tl-legend .k.live { background: var(--ok); }
 .tl-legend .k.now { width: 2px; height: 12px; background: var(--text); border-radius: 0; }
 @media (max-width: 640px) { .tl-row { grid-template-columns: 92px 1fr; } .flow .lane { grid-template-columns: 1fr; } }
+
+/* Biểu đồ cột so sánh hai bản */
+.bars { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.bars-title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.bar-row { display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; align-items: center; }
+.bar-row b { font-size: 13px; min-width: 64px; text-align: right; }
+.bar-row.old b { color: var(--err); }
+.bar-row.new b, .bar-row.new .lane-label { color: var(--ok); }
+.bar-row .lane-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.bar-track { height: 18px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+.bar { height: 100%; border-radius: 5px; }
+.bar-row.old .bar { background: var(--err); opacity: .6; }
+.bar-row.new .bar { background: var(--ok); }
+
+/* Thẻ ưu tiên hình: phần chữ gập lại, bấm mới mở */
+.more { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.scenario:has(.viz) > p:not([class]), .scenario:has(.viz) > .compare { display: none; }
+.scenario:has(.more-toggle:checked) > p:not([class]) { display: block; }
+.scenario:has(.more-toggle:checked) > .compare { display: grid; }

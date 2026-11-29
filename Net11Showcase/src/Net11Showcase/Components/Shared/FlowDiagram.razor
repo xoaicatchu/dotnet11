@@ -1,26 +1,49 @@
+@using System.Globalization
 @if (Diagrams.All.TryGetValue(Feature, out var flow))
 {
-    <figure class="flow" aria-label="Sơ đồ so sánh @OldLabel và @NewLabel">
-        <div class="lane old">
-            <span class="lane-label">@OldLabel</span>
-            <div class="steps">
-                @for (var i = 0; i < flow.Old.Length; i++)
-                {
-                    if (i > 0) { <span class="arrow" aria-hidden="true">→</span> }
-                    <span class="step @(i == flow.Old.Length - 1 ? "end" : null)">@flow.Old[i]</span>
-                }
+    <figure class="viz" aria-label="Hình so sánh @OldLabel và @NewLabel">
+        @if (flow.Metric is { } m)
+        {
+            var max = Math.Max(m.Old, m.New);
+            <div class="bars">
+                <div class="bars-title">@m.Title</div>
+                <div class="bar-row old">
+                    <span class="lane-label">@OldLabel</span>
+                    <div class="bar-track"><div class="bar" style="width:@Pct(m.Old, max)"></div></div>
+                    <b>@m.OldText</b>
+                </div>
+                <div class="bar-row new">
+                    <span class="lane-label">@NewLabel</span>
+                    <div class="bar-track"><div class="bar" style="width:@Pct(m.New, max)"></div></div>
+                    <b>@m.NewText</b>
+                </div>
+            </div>
+        }
+        <div class="flow">
+            <div class="lane old">
+                <span class="lane-label">@OldLabel</span>
+                <div class="steps">
+                    @for (var i = 0; i < flow.Old.Length; i++)
+                    {
+                        var last = i == flow.Old.Length - 1;
+                        if (i > 0) { <span class="arrow" aria-hidden="true">→</span> }
+                        <span class="step @(last ? "end" : null)">@(last ? "✕ " : null)@flow.Old[i]</span>
+                    }
+                </div>
+            </div>
+            <div class="lane new">
+                <span class="lane-label">@NewLabel</span>
+                <div class="steps">
+                    @for (var i = 0; i < flow.New.Length; i++)
+                    {
+                        var last = i == flow.New.Length - 1;
+                        if (i > 0) { <span class="arrow" aria-hidden="true">→</span> }
+                        <span class="step @(last ? "end" : null)">@(last ? "✓ " : null)@flow.New[i]</span>
+                    }
+                </div>
             </div>
         </div>
-        <div class="lane new">
-            <span class="lane-label">@NewLabel</span>
-            <div class="steps">
-                @for (var i = 0; i < flow.New.Length; i++)
-                {
-                    if (i > 0) { <span class="arrow" aria-hidden="true">→</span> }
-                    <span class="step @(i == flow.New.Length - 1 ? "end" : null)">@flow.New[i]</span>
-                }
-            </div>
-        </div>
+        <label class="more"><input type="checkbox" class="more-toggle" /> Giải thích bằng chữ</label>
     </figure>
 }
 
@@ -28,4 +51,8 @@
     [Parameter, EditorRequired] public string Feature { get; set; } = "";
     [Parameter, EditorRequired] public string OldLabel { get; set; } = "";
     [Parameter, EditorRequired] public string NewLabel { get; set; } = "";
+
+    // Giá trị 0 không vẽ cột; giá trị rất nhỏ vẫn giữ 2% để còn nhìn thấy.
+    private static string Pct(double value, double max) =>
+        (value <= 0 || max <= 0 ? 0 : Math.Max(value / max * 100, 2)).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 }
