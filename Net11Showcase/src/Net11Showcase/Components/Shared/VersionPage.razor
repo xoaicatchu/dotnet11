@@ -14,6 +14,8 @@
     </div>
 </section>
 
+<SupportTimeline Focus="@Focus" />
+
 <h2 id="tinh-huong">@Scenarios.Length tình huống</h2>
 <p class="lead section-lead">Nút trong mỗi thẻ gọi API đang chạy trên chính site này. Kết quả hiện ngay bên dưới nút.</p>
 <div class="grid scenarios">
@@ -48,4 +50,6 @@
     [Parameter, EditorRequired] public Scenario[] Scenarios { get; set; } = [];
     [Parameter, EditorRequired] public Pitfall[] Pitfalls { get; set; } = [];
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string[] Focus => [OldLabel.Replace(".NET ", ""), NewLabel.Replace(".NET ", "")];
 }

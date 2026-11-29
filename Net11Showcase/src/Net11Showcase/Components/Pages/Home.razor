@@ -18,6 +18,8 @@
     </div>
 </section>
 
+<SupportTimeline Focus="@(new[] { "10", "11" })" />
+
 <h2>Ai được gì khi lên .NET 11</h2>
 <div class="grid personas">
     @foreach (var p in Personas)
@@ -41,6 +43,7 @@
             <div class="row"><span class="tag">@s.Area</span><span class="tag ok">@s.Feature</span></div>
             <h3 class="problem">@s.Problem</h3>
             <p>@s.Story</p>
+            <FlowDiagram Feature="@s.Feature" OldLabel=".NET 10" NewLabel=".NET 11" />
             <div class="compare">
                 <div class="old"><b>.NET 10:</b> @s.Before</div>
                 <div class="new"><b>.NET 11:</b> @s.After</div>

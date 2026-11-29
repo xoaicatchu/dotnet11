@@ -1,0 +1,31 @@
+@if (Diagrams.All.TryGetValue(Feature, out var flow))
+{
+    <figure class="flow" aria-label="Sơ đồ so sánh @OldLabel và @NewLabel">
+        <div class="lane old">
+            <span class="lane-label">@OldLabel</span>
+            <div class="steps">
+                @for (var i = 0; i < flow.Old.Length; i++)
+                {
+                    if (i > 0) { <span class="arrow" aria-hidden="true">→</span> }
+                    <span class="step @(i == flow.Old.Length - 1 ? "end" : null)">@flow.Old[i]</span>
+                }
+            </div>
+        </div>
+        <div class="lane new">
+            <span class="lane-label">@NewLabel</span>
+            <div class="steps">
+                @for (var i = 0; i < flow.New.Length; i++)
+                {
+                    if (i > 0) { <span class="arrow" aria-hidden="true">→</span> }
+                    <span class="step @(i == flow.New.Length - 1 ? "end" : null)">@flow.New[i]</span>
+                }
+            </div>
+        </div>
+    </figure>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Feature { get; set; } = "";
+    [Parameter, EditorRequired] public string OldLabel { get; set; } = "";
+    [Parameter, EditorRequired] public string NewLabel { get; set; } = "";
+}

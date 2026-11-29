@@ -1,0 +1,51 @@
+@using System.Globalization
+
+<figure class="timeline card" aria-label="Thời gian hỗ trợ của các bản .NET">
+    <figcaption>Thời gian được vá lỗi của từng bản</figcaption>
+    @foreach (var b in Bars)
+    {
+        var dead = b.End <= _now;
+        <div class="tl-row @(Focus.Contains(b.Version) ? null : "dim")">
+            <div class="tl-name"><b>.NET @b.Version</b><span>@(dead ? "hết" : "tới") @b.EndText</span></div>
+            <div class="tl-track">
+                <div class="tl-bar @(dead ? "dead" : "live")" style="left:@Pct(b.Start);width:@Pct(b.End - b.Start)"></div>
+                <div class="tl-now" style="left:@Pct(_now)"></div>
+            </div>
+        </div>
+    }
+    <div class="tl-row">
+        <div class="tl-name"></div>
+        <div class="tl-track axis">
+            @for (var y = 2022; y <= 2028; y++)
+            {
+                <span style="left:@Pct(2 + (y - 2022) * 12)">@y</span>
+            }
+        </div>
+    </div>
+    <p class="tl-legend"><i class="k dead"></i> đã hết bản vá <i class="k live"></i> còn được vá <i class="k now"></i> hôm nay</p>
+</figure>
+
+@code {
+    // Trục: tháng 11/2021 (0) tới tháng 11/2028 (84).
+    private sealed record Bar(string Version, double Start, double End, string EndText);
+
+    private static readonly Bar[] Bars =
+    [
+        new("6", 0, 36, "12/11/2024"),
+        new("8", 24, 60, "10/11/2026"),
+        new("10", 48, 84, "14/11/2028"),
+        new("11", 60, 84, "14/11/2028"),
+    ];
+
+    [Parameter, EditorRequired] public string[] Focus { get; set; } = [];
+
+    private double _now;
+
+    protected override void OnInitialized()
+    {
+        var d = DateTimeOffset.UtcNow;
+        _now = Math.Clamp((d.Year - 2021) * 12 + d.Month - 11 + (d.Day - 1) / 30.0, 0, 84);
+    }
+
+    private static string Pct(double months) => (months / 84 * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

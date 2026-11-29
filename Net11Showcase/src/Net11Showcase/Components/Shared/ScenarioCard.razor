@@ -2,6 +2,7 @@
     <div class="row"><span class="tag">@S.Area</span><span class="tag ok">@S.Feature</span></div>
     <h3 class="problem">@S.Problem</h3>
     <p>@S.Story</p>
+    <FlowDiagram Feature="@S.Feature" OldLabel="@OldLabel" NewLabel="@NewLabel" />
     <div class="compare">
         <div class="old"><b>@OldLabel:</b> @S.Before</div>
         <div class="new"><b>@NewLabel:</b> @S.After</div>
