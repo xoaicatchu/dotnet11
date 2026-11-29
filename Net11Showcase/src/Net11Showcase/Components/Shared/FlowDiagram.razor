@@ -2,6 +2,10 @@
 @if (Diagrams.All.TryGetValue(Feature, out var flow))
 {
     <figure class="viz" aria-label="Hình so sánh @OldLabel và @NewLabel">
+        @if (Diagrams.Plain.TryGetValue(Feature, out var plain))
+        {
+            <p class="value"><b>Nói đơn giản:</b> @plain</p>
+        }
         @if (flow.Metric is { } m)
         {
             var max = Math.Max(m.Old, m.New);

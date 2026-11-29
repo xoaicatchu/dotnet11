@@ -12,8 +12,8 @@ public static class Diagrams
         // .NET 10 → .NET 11
         ["Async validation"] = new(["Form đăng ký", "Mỗi controller tự kiểm tra trùng", "Mỗi nơi một kiểu lỗi"],
                                    ["Form đăng ký", "[UniqueEmail] hỏi database", "Một format lỗi"]),
-        ["CSRF tự động"] = new(["Mở form ở server A", "Gửi về server B", "Khác key: token sai"],
-                               ["Mở form ở server A", "Gửi về server B", "Xét Sec-Fetch-Site: qua"]),
+        ["CSRF tự động"] = new(["Mở form ở server A", "Bấm gửi, rơi vào server B", "B không đọc được mã của A"],
+                               ["Mở form ở server A", "Bấm gửi, rơi vào server B", "Trình duyệt báo cùng site: cho qua"]),
         ["Union types"] = new(["Thêm trạng thái mới", "Compiler im lặng", "Khách gặp lỗi 500"],
                               ["Thêm trạng thái mới", "Build báo thiếu nhánh", "Sửa ngay trên máy dev"]),
         ["EF Core 11 FullJoin"] = new(["Đơn hàng + giao dịch", "2 LEFT JOIN rồi Union", "Dài, dễ sai"],
@@ -26,12 +26,12 @@ public static class Diagrams
                                        ["Token sắp hết hạn", "Làm mới trên kết nối đang mở", "Không gián đoạn"]),
         ["OpenAPI 3.2"] = new(["API có SSE, union", "File 3.1 mô tả thiếu", "Client sinh sai kiểu"],
                               ["API có SSE, union", "File 3.2 mô tả đủ", "Client sinh đúng"]),
-        ["OpenTelemetry native"] = new(["Khách báo web chậm", "Chưa gắn instrumentation", "Không biết chậm ở đâu"],
-                                       ["Khách báo web chậm", "Trace sẵn cho mọi request", "Thấy API nào chậm"]),
+        ["OpenTelemetry native"] = new(["Khách báo web chậm", "Chưa cài công cụ ghi vết", "Không biết chậm ở đâu"],
+                                       ["Khách báo web chậm", "Mọi request đã được ghi vết", "Thấy API nào chậm"]),
 
         // .NET 8 → .NET 10
         ["HybridCache"] = new(["50 request hụt cache", "50 lần query", "Database 100% CPU"],
-                              ["50 request hụt cache", "Gộp theo key", "1 lần query"],
+                              ["50 request hụt cache", "Gộp các request trùng nhau", "1 lần query"],
             new("Số lần query khi 50 request cùng hụt cache", 50, 1, "50 lần", "1 lần")),
         ["Validation có sẵn"] = new(["Request thiếu số điện thoại", "Vào thẳng handler", "Rác vào database"],
                                     ["Request thiếu số điện thoại", "AddValidation() chặn", "400 kèm tên trường"]),
@@ -80,5 +80,40 @@ public static class Diagrams
         ["Blazor static SSR"] = new(["Khách mở trang công khai", "Mỗi khách 1 WebSocket", "Tốn RAM server"],
                                     ["Khách mở trang công khai", "Trả HTML như web thường", "Không giữ kết nối"],
             new("Kết nối WebSocket giữ cho mỗi khách", 1, 0, "1 kết nối", "0")),
+    };
+
+    // Một câu nói thẳng tính năng làm gì, không dùng thuật ngữ. Hiện ở đầu mỗi thẻ.
+    public static readonly Dictionary<string, string> Plain = new()
+    {
+        ["Async validation"] = "Luật kiểm tra dữ liệu nay được phép hỏi database (ví dụ: email này đã có ai dùng chưa). Viết luật một lần, mọi API dùng chung.",
+        ["CSRF tự động"] = "App tự chặn request giả mạo gửi từ trang web khác. Không phải viết dòng nào, không cần mã bí mật trong form.",
+        ["Union types"] = "C# cho khai báo \"kết quả chỉ có thể là A, B hoặc C\". Quên xử lý một trường hợp thì không build được.",
+        ["EF Core 11 FullJoin"] = "Lấy mọi dòng của cả hai bảng, khớp hay không khớp, bằng một lệnh. Trước phải ghép hai câu query.",
+        ["Blazor CacheView"] = "Lưu sẵn riêng một phần của trang (ví dụ danh sách sản phẩm) để khỏi hỏi database mỗi lượt xem. Phần còn lại vẫn tính riêng cho từng người.",
+        ["JSON Lines streaming"] = "Xuất file lớn kiểu đọc dòng nào gửi dòng đó, không gom hết vào bộ nhớ rồi mới gửi.",
+        ["SignalR auth refresh"] = "Kết nối realtime đổi được phiên đăng nhập mới mà không phải ngắt ra nối lại.",
+        ["OpenAPI 3.2"] = "File mô tả API do app tự sinh nay ghi được đủ hơn, nên code client sinh từ nó ít sai hơn.",
+        ["OpenTelemetry native"] = "Mỗi request tự được ghi lại đường đi và thời gian. Bật một dòng là xem được trong công cụ giám sát.",
+
+        ["HybridCache"] = "Bộ nhớ đệm mới: khi dữ liệu đệm hết hạn mà nhiều người hỏi cùng lúc, chỉ một lượt đi lấy lại, các lượt khác chờ dùng chung.",
+        ["Validation có sẵn"] = "API tự kiểm tra dữ liệu gửi lên theo luật khai trên model và tự trả lỗi 400. Không cần cài thư viện.",
+        ["Server-Sent Events"] = "Có sẵn cách để server đẩy dữ liệu xuống trình duyệt liên tục, viết bằng một dòng.",
+        ["Task.WhenEach"] = "Gọi nhiều việc song song và xử lý ngay việc nào xong trước, không phải chờ đủ tất cả.",
+        ["Guid v7"] = "Kiểu mã ngẫu nhiên mới có kèm thời điểm tạo, nên mã sinh sau luôn xếp sau: người ngoài khó đoán mà database vẫn ghi nhanh.",
+        ["LINQ LeftJoin"] = "Viết \"lấy hết bảng trái, bảng phải có thì ghép\" bằng một lệnh thay vì ba.",
+        ["Query filter có tên"] = "Các bộ lọc tự động (ẩn dòng đã xoá, chỉ lấy dữ liệu chi nhánh mình) nay tắt được từng cái, không phải tắt cả cụm.",
+        ["JSON chặn khoá trùng"] = "Có tuỳ chọn từ chối JSON chứa hai trường trùng tên, chặn kiểu lừa: lớp kiểm tra đọc giá trị này, app đọc giá trị kia.",
+        ["MapStaticAssets"] = "File CSS và JS tự được đổi tên theo nội dung mỗi lần build, nên trình duyệt luôn tải bản mới sau khi deploy.",
+        ["OpenAPI có sẵn"] = "Framework tự sinh file mô tả API. Không cần cài Swashbuckle.",
+
+        ["Rate limiting"] = "Có sẵn bộ giới hạn số lần gọi (ví dụ 3 lần mỗi 30 giây), gắn vào từng API. Gọi quá thì nhận lỗi 429.",
+        ["Output cache"] = "Server lưu sẵn câu trả lời của một API và trả lại ngay cho các lượt gọi sau. Dữ liệu đổi thì xoá bản lưu.",
+        ["ExecuteUpdate"] = "Sửa hoặc xoá hàng loạt bằng một lệnh chạy thẳng trong database, không tải từng dòng về sửa.",
+        ["IExceptionHandler + ProblemDetails"] = "Một chỗ duy nhất bắt mọi lỗi và trả về cùng một khuôn dạng, không lộ chi tiết nội bộ.",
+        ["Request timeout"] = "Đặt được thời gian tối đa cho từng API. Quá hạn thì framework tự cắt và trả lời người dùng.",
+        ["TimeProvider"] = "Đồng hồ của app thay được bằng đồng hồ giả khi test, nên thử được mọi ngày giờ mà không phải chờ.",
+        ["Keyed services"] = "Đăng ký nhiều cách làm cho cùng một việc, mỗi cách một tên. Lúc chạy lấy theo tên.",
+        ["Streaming rendering"] = "Trang hiện ngay phần đã sẵn sàng, phần chậm tự điền vào sau trong cùng một lần tải.",
+        ["Blazor static SSR"] = "Blazor nay xuất được trang HTML thường, không giữ kết nối riêng cho từng người xem.",
     };
 }
